@@ -53,11 +53,12 @@ export type PartSpec = {
   shape: ChamberSpec | VesselSpec
 }
 
-const OXY = '#8a4a43'
-const OXY_VESSEL = '#93574d'
-const DEOXY = '#4f5f77'
-const DEOXY_VESSEL = '#566884'
-const VEIN = '#4a586d'
+// tuned for a light paper page: slightly richer so the tissue doesn't wash out
+const OXY = '#9c4a40'
+const OXY_VESSEL = '#a5564a'
+const DEOXY = '#4f6385'
+const DEOXY_VESSEL = '#5a6e92'
+const VEIN = '#4b5c78'
 
 export const HEART_PARTS: PartSpec[] = [
   {

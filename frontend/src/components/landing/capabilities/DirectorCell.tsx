@@ -153,7 +153,7 @@ export function DirectorCell({ className }: { className?: string }) {
 
   return (
     <Cell meta={capabilities.director} className={className} aside={<DemoBadge>Proposed · Director Mode preview</DemoBadge>}>
-      <div ref={ref} className="grid flex-1 gap-6 md:grid-cols-[1.15fr_1fr] md:gap-8">
+      <div ref={ref} className="grid flex-1 gap-6 md:grid-cols-[1.15fr_1fr] md:gap-8 lg:grid-cols-1">
         <Schematic active={active} reduced={reduced} />
 
         <div className="flex flex-col gap-5">
@@ -221,7 +221,7 @@ export function DirectorCell({ className }: { className?: string }) {
             <button
               type="button"
               onClick={play}
-              className="flex h-10 items-center gap-2.5 rounded-full bg-porcelain pl-4 pr-5 text-[0.85rem] font-medium text-obsidian transition-colors hover:bg-white"
+              className="flex h-10 items-center gap-2.5 rounded-full bg-porcelain pl-4 pr-5 text-[0.85rem] font-medium text-obsidian transition-colors hover:bg-[#2b2e31]"
             >
               <span aria-hidden className="font-mono text-[0.7rem]">
                 {playing ? '❙❙' : '▶'}

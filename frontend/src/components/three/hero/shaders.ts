@@ -95,9 +95,13 @@ void main(){
 `
 
 /**
- * Core fragment shader: near-black body, topographic iso-contours of the
- * displacement height (anti-aliased with fwidth), a major contour every 5th
- * level, wrapped diffuse light, faint specular and a champagne fresnel rim.
+ * Core fragment shader (light "printed on paper" theme): pale paper-stock
+ * body with soft wrapped diffuse shading so it still reads as a sphere,
+ * topographic iso-contours of the displacement height drawn in ink
+ * (anti-aliased with fwidth, a major contour every 5th level, slightly
+ * lighter towards the limb and the shadow side as a depth cue), a faint
+ * bronze hint on the highest ridges and a soft darker edge instead of a
+ * bright fresnel rim.
  */
 export const SPECIMEN_FRAG = /* glsl */ `
 uniform vec3 uBody;
@@ -128,29 +132,35 @@ void main(){
   vec3 L = normalize(uLight);
   float ndv = clamp(dot(N, V), 0.0, 1.0);
   float wrap = clamp((dot(N, L) + 0.35) / 1.35, 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 3.0);
+  float fres = pow(1.0 - ndv, 2.4);
   float spec = pow(max(dot(reflect(-L, N), V), 0.0), 28.0);
 
   float v = vH * uDensity;
   float minor = contour(v, 0.55);
   float major = contour(v / 5.0, 0.9);
   // faint orthogonal meridian family, read as a measurement lattice
-  float lat = contour(vObj.y * 7.0, 0.4) * 0.12;
+  float lat = contour(vObj.y * 7.0, 0.4) * 0.1;
 
-  vec3 col = uBody * (0.45 + 0.85 * wrap);
-  vec3 lineCol = mix(uLine * 0.55, uLine, wrap) ;
-  float lines = clamp(minor * 0.42 + major * 0.55 + lat, 0.0, 1.0) * uLineAlpha;
-  lines *= 0.28 + 0.72 * wrap + 0.35 * fres;
-  col = mix(col, lineCol, lines);
-  // accent hint on the highest ridges only
-  col += uAccent * smoothstep(0.9, 1.35, vH) * 0.05 * wrap;
-  col += vec3(0.9) * spec * 0.06;
-  col += uRim * fres * uRimStrength;
+  // paper body: lit side close to the page, shadow side a soft warm grey
+  vec3 col = uBody * (0.74 + 0.3 * wrap);
+  // ink lines, a touch lighter towards the limb and on the shadow side
+  float lines = clamp(minor * 0.38 + major * 0.62 + lat, 0.0, 1.0) * uLineAlpha;
+  lines *= (0.5 + 0.5 * ndv) * (0.72 + 0.28 * wrap);
+  col = mix(col, uLine, lines);
+  // bronze hint on the highest ridges only
+  col = mix(col, uAccent, smoothstep(0.9, 1.35, vH) * 0.14 * wrap);
+  col += vec3(1.0) * spec * 0.04;
+  // soft darker edge so the pale sphere separates from the paper
+  col = mix(col, uRim, clamp(fres * uRimStrength, 0.0, 1.0));
   gl_FragColor = vec4(col * uFade, 1.0);
+  #include <colorspace_fragment>
 }
 `
 
-/** Soft radial glow sprite (fake bloom). Additive. */
+/**
+ * Soft radial halo behind the specimen. Normal-blended and slightly darker
+ * than the paper (a light shadow) — additive glow washes out on light pages.
+ */
 export const GLOW_VERT = /* glsl */ `
 varying vec2 vUv;
 void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
@@ -162,7 +172,8 @@ varying vec2 vUv;
 void main(){
   float d = length(vUv - 0.5) * 2.0;
   float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.4);
-  gl_FragColor = vec4(uColor * a * uOpacity, 1.0);
+  gl_FragColor = vec4(uColor, a * uOpacity);
+  #include <colorspace_fragment>
 }
 `
 
@@ -197,5 +208,6 @@ void main(){
   float d = length(c);
   float a = 1.0 - smoothstep(0.3, 0.5, d);
   gl_FragColor = vec4(uColor, a * vAlpha * uOpacity * (0.6 + vMajor * 0.6));
+  #include <colorspace_fragment>
 }
 `

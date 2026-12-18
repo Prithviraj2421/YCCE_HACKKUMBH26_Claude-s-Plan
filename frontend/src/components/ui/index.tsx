@@ -20,9 +20,9 @@ export function Button({ variant = 'primary', href, children, arrow, className, 
     'group relative inline-flex items-center gap-3 whitespace-nowrap text-[0.9rem] font-medium tracking-[-0.005em] transition-[background,color,border-color,transform] duration-500 ease-[var(--ease-cinema)] select-none'
   const styles = {
     primary:
-      'h-12 rounded-full bg-porcelain pl-6 pr-5 text-obsidian hover:bg-white active:scale-[0.98]',
+      'h-12 rounded-full bg-porcelain pl-6 pr-5 text-obsidian hover:bg-[#2b2e31] active:scale-[0.98]',
     ghost:
-      'h-11 rounded-full border border-hairline bg-transparent px-5 text-porcelain hover:border-stone/60 hover:bg-white/[0.03]',
+      'h-11 rounded-full border border-hairline bg-transparent px-5 text-porcelain hover:border-stone/60 hover:bg-black/[0.03]',
     quiet: 'h-9 px-0 text-stone hover:text-porcelain',
   }[variant]
   const inner = (

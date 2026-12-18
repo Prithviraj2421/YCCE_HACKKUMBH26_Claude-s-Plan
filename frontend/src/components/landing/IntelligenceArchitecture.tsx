@@ -40,7 +40,7 @@ export default function IntelligenceArchitecture() {
     <section
       id={sectionIds.architecture}
       aria-label="How it works — intelligence architecture"
-      className="relative border-t border-hairline py-28 md:py-40"
+      className="relative border-t border-hairline py-24 md:py-28"
     >
       <Container>
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">

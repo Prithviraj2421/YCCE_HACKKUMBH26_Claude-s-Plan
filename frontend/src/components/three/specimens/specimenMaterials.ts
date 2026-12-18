@@ -1,25 +1,36 @@
 import { BackSide, Color, DoubleSide, FrontSide, MeshBasicMaterial, MeshPhysicalMaterial } from 'three'
 
-/** Design-system colours, mirrored from src/styles/index.css for WebGL use. */
+/**
+ * Design-system colours, mirrored from src/styles/index.css for WebGL use.
+ * Light "museum paper" theme: token NAMES are kept from the dark theme but
+ * their values swap (obsidian = paper, porcelain = ink, stone = muted text…).
+ */
 export const PALETTE = {
-  obsidian: '#090a0b',
-  graphite: '#151719',
-  surface: '#202224',
-  hairline: '#2a2d30',
-  porcelain: '#edece7',
-  stone: '#92958f',
-  ash: '#5e615d',
-  accent: '#c9b88f',
-  accentDim: '#8a7d5f',
-  blood: '#b0473f',
-  vein: '#5a6f8f',
-  sage: '#8fa58c',
+  /** paper (page background) */
+  obsidian: '#f5f3ee',
+  /** panel */
+  graphite: '#ece9e2',
+  /** panel-2 */
+  surface: '#e4e0d7',
+  hairline: '#dad6cc',
+  /** ink (primary text / lines) */
+  porcelain: '#16181a',
+  /** muted */
+  stone: '#6b6e68',
+  /** faint */
+  ash: '#8e918b',
+  /** bronze */
+  accent: '#8c6d32',
+  accentDim: '#b39a68',
+  blood: '#a8423a',
+  vein: '#4d6489',
+  sage: '#6f8a6c',
 } as const
 
 export type TissueUniforms = {
   /** 0 = lit tissue, 1 = flat textbook line-art fill */
   uFlat: { value: number }
-  /** 0..1 champagne fresnel highlight (selection / hover) */
+  /** 0..1 bronze fresnel highlight (selection / hover) */
   uHighlight: { value: number }
   uFill: { value: Color }
   uLine: { value: Color }
@@ -28,15 +39,16 @@ export type TissueUniforms = {
 
 /**
  * Semi-matte wet-tissue material with two extra controls injected into the
- * physical shader: a champagne fresnel rim for selection, and a crossfade to a
- * flat, unlit illustration fill with a porcelain silhouette edge.
+ * physical shader: a bronze fresnel rim for selection, and a crossfade to a
+ * flat, unlit illustration fill (a pale tint of the tissue colour) with an ink
+ * silhouette edge.
  */
 export function createTissueMaterial(color: string, opts: { doubleSide?: boolean } = {}) {
   const base = new Color(color)
   const uniforms: TissueUniforms = {
     uFlat: { value: 0 },
     uHighlight: { value: 0 },
-    uFill: { value: base.clone().lerp(new Color(PALETTE.graphite), 0.45) },
+    uFill: { value: base.clone().lerp(new Color(PALETTE.graphite), 0.55) },
     uLine: { value: new Color(PALETTE.porcelain) },
     uAccent: { value: new Color(PALETTE.accent) },
   }
@@ -70,10 +82,11 @@ uniform vec3 uAccent;`,
   vec3 vd = normalize(vViewPosition);
   float ndv = clamp(abs(dot(normalize(normal), vd)), 0.0, 1.0);
   float fres = pow(1.0 - ndv, 2.6);
-  vec3 lit = gl_FragColor.rgb + uAccent * (fres * 1.15 + 0.05) * uHighlight;
+  // normal-mixed (not added) so the rim reads as bronze on a light page
+  vec3 lit = mix(gl_FragColor.rgb, uAccent, clamp(fres * 1.1 + 0.06, 0.0, 1.0) * uHighlight);
   float edge = smoothstep(0.55, 0.92, 1.0 - ndv);
   vec3 flatCol = mix(uFill, uLine, edge * 0.85);
-  flatCol = mix(flatCol, mix(uFill, uAccent, 0.55), uHighlight * 0.8);
+  flatCol = mix(flatCol, mix(uFill, uAccent, 0.45), uHighlight * 0.8);
   gl_FragColor.rgb = mix(lit, flatCol, uFlat);
 }`,
       )
@@ -86,7 +99,7 @@ export type OutlineUniforms = { uOutline: { value: number } }
 
 /**
  * Inverted-hull contour: back faces pushed out along the normal, drawn in
- * porcelain. Reads as a clean ink outline when the specimen is flattened.
+ * ink. Reads as a clean ink outline when the specimen is flattened.
  */
 export function createOutlineMaterial(width: number) {
   const uniforms: OutlineUniforms = { uOutline: { value: width } }

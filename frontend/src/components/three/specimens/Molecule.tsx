@@ -32,6 +32,18 @@ const TARGET_RADIUS = 1.55
 const MAX_FIT = 1.15
 const Y_AXIS = new Vector3(0, 1, 0)
 
+/**
+ * Atom colours tuned for the light paper page (overrides the data file's
+ * dark-theme values): hydrogen becomes a light warm grey so it stays visible
+ * against the paper, carbon stays graphite, N/O slightly richer.
+ */
+const ATOM_COLORS: Partial<Record<keyof typeof elementStyle, string>> = {
+  C: '#3a3d40',
+  H: '#cfcbc2',
+  N: '#4a6189',
+  O: '#a9473d',
+}
+
 type Layout = {
   def: MoleculeDef
   atoms: { pos: Vector3; radius: number; color: Color }[]
@@ -52,7 +64,7 @@ function layoutMolecule(def: MoleculeDef): Layout {
   const atoms = def.atoms.map((a, i) => ({
     pos: raw[i].clone().multiplyScalar(fit),
     radius: elementStyle[a.el].radius * fit * 0.62,
-    color: new Color(elementStyle[a.el].color),
+    color: new Color(ATOM_COLORS[a.el] ?? elementStyle[a.el].color),
   }))
 
   const stickR = 0.075 * fit
@@ -99,12 +111,12 @@ export function Molecule({ molecule = 'caffeine', highlightAtom = null, onAtomSe
         clearcoat: 0.6,
         clearcoatRoughness: 0.3,
         sheen: 0.2,
-        sheenColor: new Color(PALETTE.porcelain),
+        sheenColor: new Color('#ffffff'),
       }),
     [],
   )
   const stickMat = useMemo(
-    () => new MeshPhysicalMaterial({ color: new Color('#8a8c87'), roughness: 0.42, metalness: 0.35 }),
+    () => new MeshPhysicalMaterial({ color: new Color('#8f918c'), roughness: 0.45, metalness: 0.2 }),
     [],
   )
   const ringMat = useMemo(

@@ -7,8 +7,10 @@
  *                 pointer parallax strength and smoothing (damping).
  *   layout.*      where the specimen sits: right of centre on desktop,
  *                 centred/smaller (behind the copy) on mobile.
- *   fog           exponential fog density towards obsidian.
- *   background    clear colour (matches --color-obsidian).
+ *   fog           exponential fog density towards the paper colour.
+ *   background    paper colour (matches --color-obsidian, now #F5F3EE). Used
+ *                 as the fog colour only: the canvas itself is transparent so
+ *                 the section's paper shows through without a seam.
  *   grid.*        the plotted coordinate plane far below (y, spacing, opacity).
  *   specimen      = SPECIMEN_PARAMS (ScientificSpecimen.tsx): noise amplitude,
  *                 frequency, evolution speed, contour density (+ push-in
@@ -48,9 +50,9 @@ export const HERO_PARAMS = {
     desktop: { focus: [1.55, 0.05, 0] as [number, number, number], rest: [0.1, 0, 0] as [number, number, number], scale: 1 },
     mobile: { focus: [0, 0.95, 0] as [number, number, number], rest: [0, 0.2, 0] as [number, number, number], scale: 0.78 },
   },
-  background: '#090a0b',
+  background: '#f5f3ee',
   fog: 0.062,
-  grid: { y: -2.55, spacing: 0.42, extent: 18, opacity: 0.55 },
+  grid: { y: -2.55, spacing: 0.42, extent: 18, opacity: 0.4 },
   specimen: SPECIMEN_PARAMS,
 } as const
 
@@ -90,7 +92,6 @@ export function CinematicScene({ progressRef, reduced = false, isDesktop = true,
       mountMargin="600px"
       camera={{ fov: HERO_PARAMS.camera.fov, near: 0.05, far: 60, position: [0, rig.elevation, rig.distance] }}
     >
-      <color attach="background" args={[HERO_PARAMS.background]} />
       <fogExp2 attach="fog" args={[HERO_PARAMS.background, HERO_PARAMS.fog]} />
       <FirstFrame onReady={onReady} />
       <CameraController

@@ -6,19 +6,20 @@
 
 /* ------------------------------------------------------------------
    AXIOM DESIGN SYSTEM
-   Neutral obsidian / porcelain, one muted champagne accent.
+   Light paper / ink, one bronze accent. Token names kept from the dark
+   theme: obsidian = paper background, porcelain = ink text.
    ~90% neutral. Natural colour only inside visualisations.
 ------------------------------------------------------------------- */
 @theme {
-  --color-obsidian: #090a0b;
-  --color-graphite: #151719;
-  --color-surface: #202224;
-  --color-hairline: #2a2d30;
-  --color-porcelain: #edece7;
-  --color-stone: #92958f;
-  --color-ash: #5e615d;
-  --color-accent: #c9b88f; /* muted champagne */
-  --color-accent-dim: #8a7d5f;
+  --color-obsidian: #f5f3ee;
+  --color-graphite: #ece9e2;
+  --color-surface: #e4e0d7;
+  --color-hairline: #dad6cc;
+  --color-porcelain: #16181a;
+  --color-stone: #62655f;
+  --color-ash: #8a8d86;
+  --color-accent: #8c6d32; /* bronze */
+  --color-accent-dim: #b59c68;
   /* specimen colours — only for visualisations */
   --color-sci-blood: #b0473f;
   --color-sci-vein: #5a6f8f;
@@ -98,7 +99,8 @@
     inset: -50%;
     pointer-events: none;
     z-index: 60;
-    opacity: 0.045;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   }
   /* Panel surface — used sparingly, not everything is a card */

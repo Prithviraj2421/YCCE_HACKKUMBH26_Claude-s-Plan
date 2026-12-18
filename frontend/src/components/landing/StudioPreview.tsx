@@ -27,12 +27,12 @@ export default function StudioPreview() {
     <section
       id={sectionIds.studio}
       aria-label="Learning Studio preview"
-      className="relative overflow-hidden border-t border-hairline py-28 md:py-40"
+      className="relative overflow-hidden border-t border-hairline py-24 md:py-28"
     >
       <Container>
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <SectionHeading
-            index="07"
+            index="06"
             eyebrow="The Learning Studio"
             title={
               <>
@@ -81,7 +81,7 @@ function TiltFrame({ reduced, children }: { reduced: boolean; children: ReactNod
     <div ref={ref} className="mt-14 md:mt-20" style={{ perspective: '1800px' }}>
       <motion.div
         style={{ rotateX, scale, y, transformOrigin: '50% 0%' }}
-        className="overflow-hidden rounded-[14px] border border-hairline bg-graphite/40 shadow-[0_60px_120px_-40px_rgba(0,0,0,0.8)]"
+        className="overflow-hidden rounded-[14px] border border-hairline bg-graphite/40 shadow-[0_60px_120px_-40px_rgba(40,32,18,0.22)]"
       >
         {children}
       </motion.div>

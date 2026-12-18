@@ -26,7 +26,7 @@ export function CoordinatePlane({
   center,
   extent = 18,
   spacing = 0.42,
-  color = '#edece7',
+  color = '#16181a',
   opacity = 0.5,
   fog = 0.075,
   progressRef,
@@ -68,7 +68,7 @@ export function CoordinatePlane({
     const a = [cx - L, y, cz, cx + L, y, cz, cx, y, cz - L, cx, y, cz + L, cx, y, cz, cx, y + 1.25, cz]
     const ag = new THREE.BufferGeometry()
     ag.setAttribute('position', new THREE.Float32BufferAttribute(a, 3))
-    const axisMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.09, depthWrite: false })
+    const axisMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false })
     const axes = new THREE.LineSegments(ag, axisMat)
     return { points, axes, mat, axisMat }
   }, [cx, cz, y, extent, spacing, color, opacity, fog])
@@ -88,7 +88,7 @@ export function CoordinatePlane({
     const p = progressRef?.current ?? 0
     const k = 1 - Math.min(1, p * 1.4)
     mat.uniforms.uOpacity.value = opacity * k
-    axisMat.opacity = 0.09 * k
+    axisMat.opacity = 0.12 * k
   })
 
   return (

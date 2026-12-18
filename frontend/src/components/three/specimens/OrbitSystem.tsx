@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -13,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  MeshStandardMaterial,
   SphereGeometry,
   TorusGeometry,
 } from 'three'
@@ -67,12 +67,19 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
 
   const res = useMemo(() => {
     const starGeo = new SphereGeometry(1, 48, 32)
-    const starMat = new MeshBasicMaterial({ color: new Color('#efe7d2') })
+    // warm bronze/amber star, a little self-lit so it reads as the light source on paper
+    const starMat = new MeshStandardMaterial({
+      color: new Color('#c89b4a'),
+      emissive: new Color('#8c6d32'),
+      emissiveIntensity: 0.55,
+      roughness: 0.55,
+      metalness: 0,
+    })
     const coronaGeo = new TorusGeometry(1.45, 0.006, 6, 96)
-    const coronaMat = new MeshBasicMaterial({ color: new Color(PALETTE.accent), transparent: true, opacity: 0.5 })
+    const coronaMat = new MeshBasicMaterial({ color: new Color(PALETTE.accent), transparent: true, opacity: 0.6 })
     const planetGeo = new SphereGeometry(0.075, 32, 20)
     const planetMat = new MeshPhysicalMaterial({
-      color: new Color('#7f9a86'),
+      color: new Color('#4e6a8c'),
       roughness: 0.6,
       clearcoat: 0.2,
     })
@@ -85,7 +92,7 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
     }
     const orbitGeo = new BufferGeometry()
     orbitGeo.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3))
-    const orbitMat = new LineBasicMaterial({ color: new Color(PALETTE.porcelain), transparent: true, opacity: 0.32 })
+    const orbitMat = new LineBasicMaterial({ color: new Color(PALETTE.porcelain), transparent: true, opacity: 0.3 })
     const orbitLine = new LineLoop(orbitGeo, orbitMat)
 
     // apsis ticks (periapsis / apoapsis) as short radial hairlines
@@ -103,20 +110,20 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
     // spacetime grid: GRID_N lines in each direction, each polyline split into segments
     const gridVerts = GRID_N * 2 * GRID_SEG * 2
     const gridPos = new Float32Array(gridVerts * 3)
-    const gridCol = new Float32Array(gridVerts * 3)
+    // rgba: ink lines whose alpha fades toward the edges (normal blending)
+    const gridCol = new Float32Array(gridVerts * 4)
     const gridGeo = new BufferGeometry()
     gridGeo.setAttribute('position', new BufferAttribute(gridPos, 3))
-    gridGeo.setAttribute('color', new BufferAttribute(gridCol, 3))
+    gridGeo.setAttribute('color', new BufferAttribute(gridCol, 4))
     const gridMat = new LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      blending: AdditiveBlending,
       depthWrite: false,
     })
     const grid = new LineSegments(gridGeo, gridMat)
     grid.position.y = GRID_Y
-    // colours fade toward the edges (additive: black = invisible)
-    const base = new Color(PALETTE.porcelain).multiplyScalar(0.2)
+    const base = new Color(PALETTE.porcelain)
+    const GRID_ALPHA = 0.2
     let k = 0
     for (let dirI = 0; dirI < 2; dirI++) {
       for (let l = 0; l < GRID_N; l++) {
@@ -130,9 +137,10 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
             const fade = Math.max(0, 1 - r * r)
             gridPos[k * 3] = x
             gridPos[k * 3 + 2] = z
-            gridCol[k * 3] = base.r * fade
-            gridCol[k * 3 + 1] = base.g * fade
-            gridCol[k * 3 + 2] = base.b * fade
+            gridCol[k * 4] = base.r
+            gridCol[k * 4 + 1] = base.g
+            gridCol[k * 4 + 2] = base.b
+            gridCol[k * 4 + 3] = GRID_ALPHA * fade
             k++
           }
         }
@@ -140,14 +148,13 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
     }
 
     const trailPos = new Float32Array(TRAIL * 3)
-    const trailCol = new Float32Array(TRAIL * 3)
+    const trailCol = new Float32Array(TRAIL * 4)
     const trailGeo = new BufferGeometry()
     trailGeo.setAttribute('position', new BufferAttribute(trailPos, 3))
-    trailGeo.setAttribute('color', new BufferAttribute(trailCol, 3))
+    trailGeo.setAttribute('color', new BufferAttribute(trailCol, 4))
     const trailMat = new LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      blending: AdditiveBlending,
       depthWrite: false,
     })
     const trail = new Line(trailGeo, trailMat)
@@ -155,9 +162,10 @@ export function OrbitSystem({ starMass = 1, planetDistance = 1, showTrail = true
     const accent = new Color(PALETTE.accent)
     for (let i = 0; i < TRAIL; i++) {
       const f = Math.pow(1 - i / TRAIL, 1.6) * 0.9
-      trailCol[i * 3] = accent.r * f
-      trailCol[i * 3 + 1] = accent.g * f
-      trailCol[i * 3 + 2] = accent.b * f
+      trailCol[i * 4] = accent.r
+      trailCol[i * 4 + 1] = accent.g
+      trailCol[i * 4 + 2] = accent.b
+      trailCol[i * 4 + 3] = f
     }
 
     return {

@@ -15,7 +15,8 @@ import {
 import { FLOW_PATHS } from './heartGeometry'
 
 const MARKERS_PER_PATH = 16
-const FLOW_COLORS = { deoxygenated: '#7d8fae', oxygenated: '#bf6c62' } as const
+// deeper than the tissue so markers read on both the specimen and the paper
+const FLOW_COLORS = { deoxygenated: '#2f4a78', oxygenated: '#b3362b' } as const
 
 /**
  * Illustrative flow markers: small beads travelling along the deoxygenated
@@ -40,7 +41,7 @@ export function HeartFlow({ bpm }: { bpm: number }) {
         const lineMat = new LineBasicMaterial({
           color: new Color(FLOW_COLORS[p.kind]),
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.35,
           depthTest: false,
           depthWrite: false,
         })

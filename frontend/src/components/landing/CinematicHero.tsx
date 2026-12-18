@@ -63,7 +63,7 @@ export function CinematicHero() {
       id={sectionIds.hero}
       ref={sectionRef}
       aria-label={`${brand.name} — introduction`}
-      className={cx('relative', reduced ? 'h-[150vh]' : 'h-[220vh]')}
+      className={cx('relative', reduced ? 'h-[120vh]' : 'h-[150vh]')}
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden bg-obsidian">
         {/* ---------------------------------------------------- visual stage */}
@@ -87,7 +87,7 @@ export function CinematicHero() {
         {/* vignette + legibility scrims (no gradients of colour, only obsidian) */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_70%_at_50%_40%,transparent_35%,rgba(9,10,11,0.88)_100%)] md:bg-[radial-gradient(ellipse_70%_80%_at_62%_50%,transparent_38%,rgba(9,10,11,0.9)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_70%_at_50%_40%,transparent_35%,rgba(245,243,238,0.88)_100%)] md:bg-[radial-gradient(ellipse_70%_80%_at_62%_50%,transparent_38%,rgba(245,243,238,0.9)_100%)]"
         />
         <div
           aria-hidden
@@ -139,7 +139,7 @@ export function CinematicHero() {
                 <Button arrow href={'#' + sectionIds.demo}>
                   Ask your first question
                 </Button>
-                <Button variant="quiet" href={'#' + sectionIds.reveal}>
+                <Button variant="quiet" href={'#' + sectionIds.architecture}>
                   Watch how it works
                 </Button>
               </motion.div>

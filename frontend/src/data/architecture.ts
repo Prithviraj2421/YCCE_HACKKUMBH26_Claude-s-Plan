@@ -164,7 +164,7 @@ export const archRequests: ArchRequest[] = [
 ]
 
 export const archCopy = {
-  index: '06',
+  index: '05',
   eyebrow: 'How it works',
   lede: 'One tutor, many specialised modules. A question is routed through only the capabilities it needs — then answered in the scene, not beside it.',
   proposedTitle: 'Proposed architecture',

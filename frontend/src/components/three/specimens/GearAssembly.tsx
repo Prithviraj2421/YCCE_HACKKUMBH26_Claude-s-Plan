@@ -119,7 +119,8 @@ function gearShape(teeth: number) {
 }
 
 function finishMaterial(finish: GearSpec['finish']) {
-  const color = finish === 'steel' ? '#b7b6b0' : finish === 'dark' ? '#6c6e6b' : '#b0a07a'
+  // light-page metals: mid-grey steel, darker gunmetal, and the one bronze accent gear
+  const color = finish === 'steel' ? '#a9aaa5' : finish === 'dark' ? '#5f625f' : '#a8874a'
   return new MeshPhysicalMaterial({
     color: new Color(color),
     metalness: 0.88,
@@ -164,7 +165,7 @@ export function GearAssembly({ speed = 1, exploded = 0 }: GearAssemblyProps) {
     hubGeo.translate(0, 0, -(THICKNESS + 0.08) / 2)
     const axleGeo = new CylinderGeometry(0.055, 0.055, 1.5, 28)
     axleGeo.rotateX(Math.PI / 2)
-    const axleMat = new MeshPhysicalMaterial({ color: new Color('#8f918c'), metalness: 0.9, roughness: 0.28 })
+    const axleMat = new MeshPhysicalMaterial({ color: new Color('#7e817c'), metalness: 0.9, roughness: 0.3 })
     return { geos, mats, hubGeo, axleGeo, axleMat }
   }, [gears])
 

@@ -19,7 +19,8 @@ function contourPath(cx: number, cy: number, r: number, seed: number, wobble: nu
 
 /**
  * Static composition for devices without WebGL: concentric topographic
- * contours, a champagne precision ring with ticks and two hairline orbits.
+ * ink contours on a paper-stock disc, a bronze precision ring with ticks and
+ * two hairline orbits.
  * Same placement as the live specimen.
  */
 export function HeroFallback({ className }: { className?: string }) {
@@ -45,12 +46,12 @@ export function HeroFallback({ className }: { className?: string }) {
   return (
     <div className={className ?? 'absolute inset-0'} aria-hidden>
       <div className="absolute left-1/2 top-[38%] aspect-square w-[min(118vw,640px)] -translate-x-1/2 -translate-y-1/2 md:left-[66%] md:top-1/2 md:w-[min(62vw,820px)]">
-        <div className="absolute inset-[18%] rounded-full bg-[radial-gradient(circle,rgba(217,207,182,0.12),transparent_70%)]" />
+        <div className="absolute inset-[18%] rounded-full bg-[radial-gradient(circle,rgba(22,24,26,0.06),transparent_70%)]" />
         <svg viewBox="0 0 600 600" className="absolute inset-0 h-full w-full" fill="none">
           <defs>
             <radialGradient id="hero-fb-body" cx="42%" cy="38%" r="60%">
-              <stop offset="0%" stopColor="#16181a" />
-              <stop offset="100%" stopColor="#0a0b0c" />
+              <stop offset="0%" stopColor="#efece5" />
+              <stop offset="100%" stopColor="#d8d3c8" />
             </radialGradient>
             <clipPath id="hero-fb-clip">
               <circle cx="300" cy="300" r="178" />
@@ -62,20 +63,20 @@ export function HeroFallback({ className }: { className?: string }) {
               <path
                 key={i}
                 d={c.d}
-                stroke="#edece7"
-                strokeOpacity={c.major ? 0.5 : 0.2}
+                stroke="#16181a"
+                strokeOpacity={c.major ? 0.6 : 0.24}
                 strokeWidth={c.major ? 0.9 : 0.6}
               />
             ))}
           </g>
-          <circle cx="300" cy="300" r="178" stroke="#e3d8be" strokeOpacity="0.35" strokeWidth="1" />
-          <circle cx="300" cy="300" r="238" stroke="#c9b88f" strokeOpacity="0.6" strokeWidth="0.8" />
+          <circle cx="300" cy="300" r="178" stroke="#a39780" strokeOpacity="0.6" strokeWidth="1" />
+          <circle cx="300" cy="300" r="238" stroke="#8c6d32" strokeOpacity="0.7" strokeWidth="0.8" />
           {ticks.map((t, i) => (
-            <line key={i} {...t} stroke="#c9b88f" strokeOpacity="0.45" strokeWidth="0.7" />
+            <line key={i} {...t} stroke="#8c6d32" strokeOpacity="0.5" strokeWidth="0.7" />
           ))}
-          <ellipse cx="300" cy="300" rx="272" ry="96" stroke="#edece7" strokeOpacity="0.16" transform="rotate(-18 300 300)" />
-          <ellipse cx="300" cy="300" rx="292" ry="150" stroke="#edece7" strokeOpacity="0.1" transform="rotate(32 300 300)" />
-          <circle cx={300 + 238 * Math.cos(-0.9)} cy={300 + 238 * Math.sin(-0.9)} r="2.6" fill="#c9b88f" />
+          <ellipse cx="300" cy="300" rx="272" ry="96" stroke="#16181a" strokeOpacity="0.2" transform="rotate(-18 300 300)" />
+          <ellipse cx="300" cy="300" rx="292" ry="150" stroke="#16181a" strokeOpacity="0.13" transform="rotate(32 300 300)" />
+          <circle cx={300 + 238 * Math.cos(-0.9)} cy={300 + 238 * Math.sin(-0.9)} r="2.6" fill="#8c6d32" />
         </svg>
       </div>
     </div>

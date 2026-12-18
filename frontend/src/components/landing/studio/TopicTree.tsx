@@ -53,7 +53,7 @@ export function TopicTree({ selected, onSelect, onHover }: Props) {
                   onBlur={() => onHover(null)}
                   className={cx(
                     'group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[0.8125rem] transition-colors duration-300',
-                    active ? 'bg-white/[0.04] text-porcelain' : 'text-stone hover:text-porcelain',
+                    active ? 'bg-black/[0.04] text-porcelain' : 'text-stone hover:text-porcelain',
                   )}
                 >
                   <span
@@ -128,7 +128,7 @@ function TreeItem({
         style={pad}
         className={cx(
           'flex items-center justify-between gap-2 rounded-md py-1.5 pr-2 text-[0.8125rem]',
-          active ? 'bg-white/[0.04] text-porcelain' : 'text-ash',
+          active ? 'bg-black/[0.04] text-porcelain' : 'text-ash',
         )}
       >
         <span className="flex items-center gap-2">

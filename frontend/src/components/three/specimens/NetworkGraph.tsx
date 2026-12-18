@@ -117,7 +117,7 @@ function buildGraph(): Graph {
 
 /**
  * Technology specimen: a breadth-first search wave moving through a fixed
- * 24-node graph. Visited nodes turn champagne; tree edges trace from parent
+ * 24-node graph. Visited nodes turn bronze; tree edges trace from parent
  * to child; the traversal holds, then loops.
  */
 export function NetworkGraph({ running = true }: NetworkGraphProps) {
@@ -141,7 +141,7 @@ export function NetworkGraph({ running = true }: NetworkGraphProps) {
     })
     const baseGeo = new BufferGeometry()
     baseGeo.setAttribute('position', new BufferAttribute(basePos, 3))
-    const baseMat = new LineBasicMaterial({ color: new Color(PALETTE.porcelain), transparent: true, opacity: 0.14 })
+    const baseMat = new LineBasicMaterial({ color: new Color(PALETTE.porcelain), transparent: true, opacity: 0.18 })
     const baseLines = new LineSegments(baseGeo, baseMat)
 
     const treeChildren = graph.nodes.map((_, i) => i).filter((i) => graph.parent[i] >= 0)
@@ -163,7 +163,8 @@ export function NetworkGraph({ running = true }: NetworkGraphProps) {
     [res],
   )
 
-  const dim = useMemo(() => new Color(PALETTE.stone).multiplyScalar(0.75), [])
+  // unvisited: muted grey (ink-family, readable on paper); visited: bronze
+  const dim = useMemo(() => new Color(PALETTE.stone), [])
   const lit = useMemo(() => new Color(PALETTE.accent), [])
   const tmpC = useMemo(() => new Color(), [])
   const tmpM = useMemo(() => new Matrix4(), [])

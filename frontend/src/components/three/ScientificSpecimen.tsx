@@ -9,8 +9,8 @@ import { ArmillaryRing, type RingSpec } from './hero/ArmillaryRing'
 export type SpecimenQuality = 'low' | 'mid' | 'high'
 
 /**
- * Tunable look of the specimen. Colours are the design-system tokens
- * (obsidian body, porcelain lines, champagne accent).
+ * Tunable look of the specimen. Colours follow the light "printed on paper"
+ * theme: pale paper-stock body, ink contour lines, bronze accent.
  */
 export const SPECIMEN_PARAMS = {
   radius: 1.08,
@@ -25,25 +25,29 @@ export const SPECIMEN_PARAMS = {
   /** extra contour density at full push-in (multiplier added) */
   contourDensityPush: 2.6,
   lineAlpha: 0.95,
-  rimStrength: 0.55,
+  rimStrength: 0.5,
   /** icosphere subdivision per quality tier (tris = 20 * (d+1)^2) */
   detail: { low: 22, mid: 44, high: 64 } as Record<SpecimenQuality, number>,
   colors: {
-    body: '#0b0c0d',
-    line: '#edece7',
-    rim: '#e3d8be',
-    accent: '#c9b88f',
-    glow: '#d9cfb6',
+    /** paper stock, a touch darker/cooler than the page (#F5F3EE) */
+    body: '#e9e6de',
+    /** ink */
+    line: '#16181a',
+    /** soft darker, faintly bronze edge (replaces the bright fresnel) */
+    rim: '#a39780',
+    accent: '#8c6d32',
+    /** halo: a light warm shadow behind the core (normal-blended) */
+    glow: '#6b6355',
   },
   /** view-space key light direction (upper left, slightly front) */
   light: [-0.55, 0.65, 0.55] as [number, number, number],
-  glow: { size: 6.4, opacity: 0.16 },
+  glow: { size: 6.4, opacity: 0.1 },
   /** slow precession of the whole armillary (rad/s) */
   armillaryPrecession: 0.018,
   rings: [
-    { radius: 1.62, tilt: [1.2, 0.18, 0], color: '#c9b88f', opacity: 0.62, speed: 0.045, beadSpeed: 0.11, ticks: 180, spread: 0.85 },
-    { radius: 1.86, tilt: [0.32, 0.95, 0.2], color: '#edece7', opacity: 0.2, speed: -0.03, beadSpeed: -0.08, ticks: 240, spread: 1.25 },
-    { radius: 2.12, tilt: [-0.62, -0.42, 1.1], color: '#edece7', opacity: 0.13, speed: 0.02, beadSpeed: 0.06, ticks: 300, spread: 1.7 },
+    { radius: 1.62, tilt: [1.2, 0.18, 0], color: '#8c6d32', opacity: 0.7, speed: 0.045, beadSpeed: 0.11, ticks: 180, spread: 0.85 },
+    { radius: 1.86, tilt: [0.32, 0.95, 0.2], color: '#16181a', opacity: 0.22, speed: -0.03, beadSpeed: -0.08, ticks: 240, spread: 1.25 },
+    { radius: 2.12, tilt: [-0.62, -0.42, 1.1], color: '#16181a', opacity: 0.14, speed: 0.02, beadSpeed: 0.06, ticks: 300, spread: 1.7 },
   ] as RingSpec[],
 }
 
@@ -87,7 +91,7 @@ function useIcosphere(detail: number) {
 
 /**
  * "Specimen 001": a slowly evolving topological surface drawn with
- * topographic iso-contours, ringed by a precision armillary and a faint glow.
+ * topographic iso-contours, ringed by a precision armillary and a soft halo.
  * Self-contained R3F group — camera control lives in CameraController.
  */
 export function ScientificSpecimen({
@@ -140,7 +144,7 @@ export function ScientificSpecimen({
         uniforms: { uColor: { value: new THREE.Color(P.colors.glow) }, uOpacity: { value: P.glow.opacity } },
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

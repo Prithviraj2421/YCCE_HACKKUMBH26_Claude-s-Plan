@@ -64,7 +64,7 @@ export function Navbar() {
         <div className="flex items-center gap-3">
           <a
             href={brand.studioHref}
-            className="hidden h-9 items-center rounded-full border border-hairline px-4 text-[0.82rem] text-porcelain transition-colors duration-300 hover:border-stone/60 hover:bg-white/[0.04] md:inline-flex"
+            className="hidden h-9 items-center rounded-full border border-hairline px-4 text-[0.82rem] text-porcelain transition-colors duration-300 hover:border-stone/60 hover:bg-black/[0.04] md:inline-flex"
           >
             Enter Studio
           </a>

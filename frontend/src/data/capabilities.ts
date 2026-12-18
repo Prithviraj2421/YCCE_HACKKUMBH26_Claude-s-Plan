@@ -27,19 +27,19 @@ export const capabilities: Record<CapabilityId, CapabilityMeta> = {
   },
   generative: {
     id: 'generative',
-    index: '4.3',
+    index: '4.1',
     title: 'Generative educational UI',
     sentence: 'A question about change gets a graph. A comparison gets a table. A review gets a quiz.',
   },
   experiment: {
     id: 'experiment',
-    index: '4.4',
+    index: '4.2',
     title: 'Interactive experimentation',
     sentence: 'Change a variable and watch the law respond. The numbers are computed, not illustrated.',
   },
   director: {
     id: 'director',
-    index: '4.5',
+    index: '4.3',
     title: 'Guided visual learning',
     sentence: 'Director Mode sequences highlights and captions into a short guided walk through a system.',
   },

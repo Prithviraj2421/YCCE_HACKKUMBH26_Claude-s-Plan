@@ -69,15 +69,16 @@ void main() {
 
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   float diff = 0.35 + 0.65 * abs(dot(n, normalize(vec3(-0.5, 0.85, 0.35))));
-  vec3 col = uFill * (0.7 + diff * 0.9);
-  col = mix(col, uLine * 0.5, grid * 0.22);
-  col = mix(col, uLine * 0.9, contour * 0.72);
-  col = mix(col, uAccent, major * 0.95);
+  // paper-stock fill with soft shading; ink grid/contours; bronze majors
+  vec3 col = uFill * (0.74 + diff * 0.3);
+  col = mix(col, uLine, grid * 0.1);
+  col = mix(col, uLine, contour * 0.55);
+  col = mix(col, uAccent, major * 0.9);
 
   // hairline border at the edge of the domain
   float edge = max(abs(vPos.x), abs(vPos.z));
   float border = 1.0 - min(abs(edge - ${HALF.toFixed(3)} + 0.006) / max(fwidth(edge), 1e-4), 1.0);
-  col = mix(col, uLine * 0.8, border);
+  col = mix(col, uLine, border * 0.7);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -120,7 +121,7 @@ const axisLabelStyle = {
 
 /**
  * Mathematics specimen: z = f(x, y) as a topographic surface — iso-contour
- * lines, champagne major contours, a faint parameter grid, framed by axes and
+ * lines in ink, bronze major contours, a faint parameter grid, framed by axes and
  * tick marks. Switching `fn` morphs smoothly between surfaces.
  */
 export function MathSurface({ fn = 'ripple', animate = true }: MathSurfaceProps) {
@@ -134,16 +135,18 @@ export function MathSurface({ fn = 'ripple', animate = true }: MathSurfaceProps)
       vertexShader,
       fragmentShader,
       side: DoubleSide,
+      // exact paper/ink/bronze colours: no ACES on this illustrative shader
+      toneMapped: false,
       uniforms: {
         uW: { value: new Vector3() },
         uTime: { value: 0 },
-        uFill: { value: new Color(PALETTE.graphite) },
+        uFill: { value: new Color(PALETTE.surface) },
         uLine: { value: new Color(PALETTE.porcelain) },
         uAccent: { value: new Color(PALETTE.accent) },
       },
     })
     const axesGeo = buildAxes()
-    const axesMat = new LineBasicMaterial({ color: new Color(PALETTE.stone), transparent: true, opacity: 0.55 })
+    const axesMat = new LineBasicMaterial({ color: new Color(PALETTE.porcelain), transparent: true, opacity: 0.4 })
     const axes = new LineSegments(axesGeo, axesMat)
     return { geo, mat, axes, axesGeo, axesMat }
   }, [])

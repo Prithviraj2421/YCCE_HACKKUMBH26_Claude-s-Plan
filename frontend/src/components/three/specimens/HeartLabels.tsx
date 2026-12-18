@@ -68,11 +68,12 @@ export function HeartLabels({ selected, hovered, isolate }: Props) {
                 style={{
                   width: LEADER,
                   height: 1,
-                  background: active ? PALETTE.accent : 'rgba(237,236,231,0.38)',
+                  // ink hairline (a pure #DAD6CC hairline vanishes over paper)
+                  background: active ? PALETTE.accent : 'rgba(22,24,26,0.3)',
                   flex: 'none',
                 }}
               />
-              <span style={{ padding: '0 6px', display: 'inline-flex', gap: 6 }}>
+              <span style={{ padding: '2px 6px', display: 'inline-flex', gap: 6, background: 'rgba(245,243,238,0.86)', borderRadius: 3 }}>
                 <span style={{ color: active ? PALETTE.accent : PALETTE.porcelain }}>{info.code}</span>
                 <span className="hidden md:inline">{info.label}</span>
               </span>

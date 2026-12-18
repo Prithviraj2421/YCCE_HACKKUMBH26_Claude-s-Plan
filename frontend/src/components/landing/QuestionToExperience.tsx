@@ -109,11 +109,11 @@ export default function QuestionToExperience() {
   const liveLabel = step < 0 ? '' : step >= STEP.done ? 'Experience ready. Controls enabled.' : `Step ${step + 1} of 6: ${pipelineSteps[step].label}`
 
   return (
-    <section id={sectionIds.demo} aria-label="From question to experience — scripted product demo" className="relative border-t border-hairline py-28 md:py-40">
+    <section id={sectionIds.demo} aria-label="From question to experience — scripted product demo" className="relative border-t border-hairline py-24 md:py-28">
       <Container>
         <div className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeading
-            index="05"
+            index="02"
             eyebrow="Signature interaction"
             title={
               <>

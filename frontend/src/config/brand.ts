@@ -22,15 +22,14 @@ export const brand = {
 } as const
 
 export const nav = [
-  { label: 'Experience', href: '#experience' },
-  { label: 'Capabilities', href: '#capabilities' },
+  { label: 'Demo', href: '#demo' },
+  { label: 'Explore', href: '#stem' },
   { label: 'How it works', href: '#architecture' },
 ] as const
 
 /** Section anchors — single source of truth for ids. */
 export const sectionIds = {
   hero: 'top',
-  reveal: 'experience',
   stem: 'stem',
   capabilities: 'capabilities',
   demo: 'demo',

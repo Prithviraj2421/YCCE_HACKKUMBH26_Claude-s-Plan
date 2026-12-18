@@ -27,7 +27,7 @@ export default function StemExplorer() {
   const active = stemDomains.find((d) => d.id === domain) ?? stemDomains[0]
 
   return (
-    <section id={sectionIds.stem} aria-label="Explore STEM" className="relative py-28 md:py-40">
+    <section id={sectionIds.stem} aria-label="Explore STEM" className="relative py-24 md:py-28">
       <Container>
         <div className="grid gap-10 md:grid-cols-12 md:items-end">
           <SectionHeading
