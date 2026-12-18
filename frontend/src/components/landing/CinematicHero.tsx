@@ -97,11 +97,11 @@ export function CinematicHero() {
 
         {/* --------------------------------------------------------- copy */}
         <motion.div
-          className="absolute inset-0 flex flex-col justify-end"
+          className="absolute inset-0 flex flex-col justify-end pt-16"
           style={{ opacity: copyOpacity, y: copyY, filter: copyFilter, pointerEvents: copyPointer }}
         >
-          <Container className="pb-[15svh] md:pb-[16vh]">
-            <div className="flex max-w-[46rem] flex-col gap-7 md:gap-8">
+          <Container className="pb-[15svh] md:pb-[16vh] [@media(max-height:720px)]:pb-[11svh]">
+            <div className="flex max-w-[46rem] flex-col gap-7 md:gap-8 [@media(max-height:720px)]:gap-5">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -149,7 +149,7 @@ export function CinematicHero() {
 
         {/* ------------------------------------------------ stage chrome */}
         <motion.div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ opacity: chromeOpacity }}>
-          <Container className="relative hidden items-end justify-between pb-7 md:flex">
+          <Container className="relative hidden items-end justify-between pb-7 md:flex [@media(max-height:720px)]:hidden">
             <span className="annot max-w-[30ch] text-[0.625rem] leading-relaxed text-ash">
               Fig. 01 — Procedural surface, rendered live in your browser
             </span>

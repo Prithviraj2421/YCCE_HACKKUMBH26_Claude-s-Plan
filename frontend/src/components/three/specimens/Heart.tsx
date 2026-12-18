@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import type { Group, Mesh } from 'three'
 import { heartParts, type HeartPart } from '@/data/heart'
-import { HEART_OFFSET, HEART_PARTS, buildPartGeometry, type PartSpec } from './heartGeometry'
+import { HEART_OFFSET, HEART_PARTS, getPartGeometry, type PartSpec } from './heartGeometry'
 import {
   PALETTE,
   createOutlineMaterial,
@@ -46,8 +46,8 @@ function bump(t: number, a: number, b: number) {
 
 type PartRuntime = {
   spec: PartSpec
-  visual: ReturnType<typeof buildPartGeometry>['visual']
-  hit: ReturnType<typeof buildPartGeometry>['hit']
+  visual: ReturnType<typeof getPartGeometry>['visual']
+  hit: ReturnType<typeof getPartGeometry>['hit']
   tissue: ReturnType<typeof createTissueMaterial>
   outline: ReturnType<typeof createOutlineMaterial>
   /** smoothed state */
@@ -80,7 +80,7 @@ export function Heart({
   const parts = useMemo<PartRuntime[]>(
     () =>
       HEART_PARTS.map((spec) => {
-        const { visual, hit } = buildPartGeometry(spec)
+        const { visual, hit } = getPartGeometry(spec)
         return {
           spec,
           visual,
@@ -97,8 +97,6 @@ export function Heart({
   useEffect(
     () => () => {
       for (const p of parts) {
-        p.visual.dispose()
-        p.hit.dispose()
         p.tissue.material.dispose()
         p.outline.material.dispose()
       }

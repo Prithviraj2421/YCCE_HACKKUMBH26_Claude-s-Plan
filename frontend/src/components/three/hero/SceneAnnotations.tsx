@@ -90,8 +90,8 @@ export function SceneAnnotations({
   const r = radius
   return (
     <group>
-      <Leader position={[r * 0.55, r * 0.78, r * 0.2]} side="right" rise={46} run={70} innerRef={(el) => (els.current[0] = el)}>
-        Specimen 001 · Topological surface
+      <Leader position={[r * 0.55, r * 0.78, r * 0.2]} side="right" rise={46} run={50} innerRef={(el) => (els.current[0] = el)}>
+        Specimen 001 · Topology
       </Leader>
       <Leader position={[-r * 0.86, r * 0.18, r * 0.35]} side="left" rise={26} run={48} innerRef={(el) => (els.current[1] = el)}>
         κ 0.618
