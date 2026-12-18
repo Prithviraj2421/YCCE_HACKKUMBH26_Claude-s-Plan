@@ -1455,6 +1455,7 @@ async function mount({ code, meta, revision, simId, mode = "replace", restore, r
     for (const id of Object.keys(K.specs)) if (String(K.specs[id].owner).startsWith("stale:")) { delete K.specs[id]; delete K.params[id]; }
     emit("module-mounted", { payload: { mode, moduleId: mod.id, params: K.specs, values: K.params, measurements: K.mspecs, ms: performance.now() - K.mountStart } });
     for (const ms of [400, 2500]) setTimeout(reconcileBindings, ms);
+    { const simC = K.simId; fits.clear(); for (const ms of [700, 2600]) setTimeout(() => { if (K.simId === simC) { try { composeOrganScene(); } catch (e) { emit("log", { payload: "organ layout skipped: " + e.message }); } } }, ms); }
     if (!restore && K.framedSim !== K.simId) {
       // first mount of a new experiment: make sure what was built is actually in view
       K.framedSim = K.simId; K.userMovedCamera = false;
@@ -1620,6 +1621,76 @@ function applyLayers() {
   }
 }
 const _qI = new THREE.Quaternion();
+// ---- organ-first composition: the organ model is always the large, central subject (generic, any anatomy asset).
+// Generated code may shrink the organ or put big extra shapes around it; a scale/offset is layered on top of
+// whatever the code writes (removed before lab.loop, re-applied after), exactly like the learner's own moves.
+const fits = new Map(); // Object3D → { s, dp, applied }
+function removeFits() {
+  for (const [n, F] of fits) {
+    const a = F.applied; F.applied = null; if (!a) continue;
+    if (n.position.equals(a.shown.p)) n.position.copy(a.base.p);
+    if (n.scale.equals(a.shown.s)) n.scale.copy(a.base.s);
+  }
+}
+function applyFits() {
+  for (const [n, F] of fits) {
+    if (!n.parent) { fits.delete(n); continue; }
+    const base = { p: n.position.clone(), s: n.scale.clone() };
+    n.scale.multiplyScalar(F.s); n.position.add(F.dp);
+    F.applied = { base, shown: { p: n.position.clone(), s: n.scale.clone() } };
+  }
+}
+function worldBox(o) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); return b.isEmpty() || !Number.isFinite(b.min.x) ? null : b; }
+function composeOrganScene() {
+  const T = K.three; if (!T) return;
+  removeFits(); fits.clear();
+  let orgAnc = new Set();
+  const top = (o) => { while (o.parent && o.parent !== T.scene && !orgAnc.has(o.parent)) o = o.parent; return o; };
+  const regs = [...K.objects.values()].filter((e) => !e.meta.isPart && e.obj?.isObject3D && e.obj.visible !== false);
+  const organs = regs.filter((e) => e.obj.userData?.anatomy).map((e) => e.obj);
+  // an organ loaded but not registered still counts
+  T.scene.traverse((o) => { if (o.userData?.anatomy && !organs.includes(o)) organs.push(o); });
+  if (!organs.length) return;
+  const organ = organs.map((o) => [o, worldBox(o)]).filter(([, b]) => b).sort((a, b) => b[1].getSize(new THREE.Vector3()).length() - a[1].getSize(new THREE.Vector3()).length())[0];
+  if (!organ) return;
+  const [O, ob] = organ;
+  for (let p = O.parent; p; p = p.parent) orgAnc.add(p); // shapes are lifted only up to the organ's own container
+  const size = Math.max(...ob.getSize(new THREE.Vector3()).toArray());
+  const target = 3.5, s = size < 2.8 || size > 6 ? target / Math.max(size, 1e-3) : 1;
+  // organ: scale about its own centre (it stays where the code put it; the camera frames it)
+  const c = ob.getCenter(new THREE.Vector3()), wp = O.getWorldPosition(new THREE.Vector3());
+  const newC = wp.clone().add(c.clone().sub(wp).multiplyScalar(s));
+  const parentScale = O.parent ? O.parent.getWorldScale(new THREE.Vector3()).x || 1 : 1;
+  if (s !== 1) fits.set(O, { s, dp: c.clone().sub(newC).divideScalar(parentScale) });
+  const organSize = size * s, half = organSize / 2;
+  const obig = new THREE.Box3().setFromCenterAndSize(c, ob.getSize(new THREE.Vector3()).multiplyScalar(s));
+  // everything else big enough to compete with the organ (registered or not) becomes a small inset beside it
+  const others = new Set();
+  for (const e of regs) if (!organs.includes(e.obj)) others.add(top(e.obj));
+  const stage = O.parent ?? T.scene;
+  for (const ch of stage.children) if (ch.isMesh || ch.isGroup || ch.isPoints || ch.isLine) others.add(ch);
+  let x = c.x + half + 0.6, k = 0;
+  for (const A of others) {
+    if (organs.includes(A) || fits.has(A) || K.flows.has(A) || A.isLight || A.isCamera || A.isGridHelper || A.isAxesHelper || !A.visible) continue;
+    let hasOrgan = false; A.traverse((o) => { if (o.userData?.anatomy) hasOrgan = true; }); if (hasOrgan) continue;
+    const b = worldBox(A); if (!b) continue;
+    const sz = Math.max(...b.getSize(new THREE.Vector3()).toArray());
+    if (sz > 30 || sz < 1e-3) continue; // floors / backdrops / tiny markers
+    const covers = b.intersectsBox(obig) && sz > organSize * 0.25;
+    if (sz < organSize * 0.45 && !covers) continue;
+    const s2 = Math.min(1, (organSize * 0.32) / sz), w = sz * s2;
+    const ap = A.getWorldPosition(new THREE.Vector3()), ac = b.getCenter(new THREE.Vector3());
+    const nc = ap.clone().add(ac.clone().sub(ap).multiplyScalar(s2));
+    const goal = new THREE.Vector3(x + w / 2, c.y + half * 0.55 - k * (w + 0.4), c.z);
+    const ps = A.parent ? A.parent.getWorldScale(new THREE.Vector3()).x || 1 : 1;
+    fits.set(A, { s: s2, dp: goal.sub(nc).divideScalar(ps) });
+    k++; if (k > 2) { k = 0; x += w + 0.6; }
+  }
+  if (!fits.size) return;
+  applyFits();
+  emit("log", { payload: `organ-first layout: organ ×${s.toFixed(2)}, ${fits.size - (s !== 1 ? 1 : 0)} supporting shape(s) moved to the side` });
+  if (!K.userMovedCamera) fitView({ force: true });
+}
 const isMoved = (id) => { const L = layers.get(id); return !!L && (L.dp.lengthSq() > 1e-12 || L.s !== 1 || !L.q.equals(_qI)); };
 function clearLayer(id) { const L = layers.get(id); if (!L) return; L.dp.set(0, 0, 0); L.s = 1; L.q.identity(); }
 
@@ -2140,6 +2211,7 @@ function frame(now) {
   const dt = K.playing ? realDt * K.speed : 0;
   if (K.playing) K.time += dt;
   removeLayers();
+  removeFits();
   applyCaptures(false); // input → simulation state BEFORE lab.loop so animation cannot overwrite a grab
   for (const mod of K.modules) if (!mod.faulted) for (const fn of mod.loops) fn(dt, K.time, realDt);
   applyCaptures(true); // re-assert pure visual moves after the module's loop
@@ -2158,6 +2230,7 @@ function frame(now) {
   }
   flushGestureParams(now);
   if (explodeTarget.size) dampExplode(realDt);
+  applyFits();
   applyLayers();
   for (const mod of K.modules) for (const p of mod.particles) p.tick(K.time);
   for (const g of K.flows) if (g.parent) { try { g.userData.tick(K.playing ? realDt * K.speed : 0); } catch (e) { K.flows.delete(g); emit("log", { payload: "flow overlay stopped: " + e.message }); } }
