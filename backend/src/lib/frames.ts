@@ -92,8 +92,34 @@ export function normalizeModuleCode(code: string): string {
   return body.slice(open + 1, close).replace(/^\n/, "").replace(/\s+$/, "");
 }
 
+/**
+ * Make model-written JSON safe: LaTeX inside strings ("\\delta", "\\frac", "\\theta") arrives with single
+ * backslashes, which is invalid JSON (\\d) or silently wrong (\\t → tab). Inside strings, a backslash that does
+ * not start a real JSON escape is doubled; raw line breaks/tabs inside strings are escaped.
+ */
+export function fixJsonText(src: string): string {
+  let out = "", inStr = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (!inStr) { out += c; if (c === '"') inStr = true; continue; }
+    if (c === '"') { out += c; inStr = false; continue; }
+    if (c === "\\") {
+      const n = src[i + 1] ?? "";
+      if (n === '"' || n === "\\" || n === "/") { out += c + n; i++; continue; }
+      if (n === "u" && /^[0-9a-fA-F]{4}$/.test(src.slice(i + 2, i + 6))) { out += c + n; i++; continue; }
+      if ("bfnrt".includes(n) && n && !/[A-Za-z]/.test(src[i + 2] ?? "")) { out += c + n; i++; continue; }
+      out += "\\\\"; continue; // LaTeX command or stray backslash → literal backslash
+    }
+    if (c === "\n") { out += "\\n"; continue; }
+    if (c === "\r") continue;
+    if (c === "\t") { out += "\\t"; continue; }
+    out += c;
+  }
+  return out;
+}
+
 export function parseMetaJson(s: string): unknown {
-  const clean = s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const clean = fixJsonText(s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
   try { return JSON.parse(clean); } catch {}
   // tolerate trailing commas / comments occasionally produced by models
   const relaxed = clean.replace(/\/\/[^\n"]*$/gm, "").replace(/,\s*([}\]])/g, "$1");

@@ -82,6 +82,8 @@ ASSET CATALOG (id — description):
 
 export const GENERATION_SYSTEM = `You are Axiom's scientific application compiler. For ANY STEM/CS concept you write a NEW, genuinely computational, interactive micro-application that runs in a sandboxed runtime. Nothing is templated: you author the equations/algorithm, state, visualization, controls and measurements for THIS concept.
 
+(META must be strict JSON: inside strings write LaTeX backslashes doubled, e.g. "\\\\frac{a}{b}", "\\\\delta".)
+
 OUTPUT FORMAT — exactly these framed sections, nothing before or after, no markdown fences:
 @@META
 { JSON object, see schema }
