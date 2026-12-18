@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
 import { Billboard } from '@react-three/drei'
 import * as THREE from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { buildIcosphereArrays } from './hero/icosphere'
 import { GLOW_FRAG, GLOW_VERT, SPECIMEN_FRAG, SPECIMEN_VERT } from './hero/shaders'
 import { ArmillaryRing, type RingSpec } from './hero/ArmillaryRing'
 
@@ -64,20 +64,25 @@ export type ScientificSpecimenProps = {
   rings?: boolean
 } & Omit<ThreeElements['group'], 'children' | 'ref'>
 
-/** Builds an indexed unit icosphere (no uv/normal; the shader derives both). */
+/**
+ * Indexed unit icosphere (no uv/normal; the shader derives both).
+ * Built with a fast generator (see hero/icosphere.ts) and cached for the page's lifetime: the hero and the closing scene share it
+ * (three.js keeps separate GPU buffers per renderer automatically).
+ */
+const icosphereCache = new Map<number, THREE.BufferGeometry>()
 function useIcosphere(detail: number) {
-  const geo = useMemo(() => {
-    const g = new THREE.IcosahedronGeometry(1, detail)
-    g.deleteAttribute('normal')
-    g.deleteAttribute('uv')
-    const merged = mergeVertices(g, 1e-5)
-    g.dispose()
+  return useMemo(() => {
+    const cached = icosphereCache.get(detail)
+    if (cached) return cached
+    const { positions, indices } = buildIcosphereArrays(detail)
+    const merged = new THREE.BufferGeometry()
+    merged.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    merged.setIndex(new THREE.BufferAttribute(indices, 1))
     merged.computeBoundingSphere()
     if (merged.boundingSphere) merged.boundingSphere.radius = 1.6
+    icosphereCache.set(detail, merged)
     return merged
   }, [detail])
-  useEffect(() => () => geo.dispose(), [geo])
-  return geo
 }
 
 /**

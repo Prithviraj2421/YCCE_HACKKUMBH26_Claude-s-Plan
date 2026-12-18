@@ -24,7 +24,7 @@ import { CameraController, type CameraRig } from './CameraController'
 import { ScientificSpecimen, SPECIMEN_PARAMS, type SpecimenQuality } from './ScientificSpecimen'
 import { CoordinatePlane } from './hero/CoordinatePlane'
 import { SceneAnnotations } from './hero/SceneAnnotations'
-import { useDeviceTier } from '@/hooks'
+import { useDeviceTier, useMediaQuery } from '@/hooks'
 
 const desktopRig: CameraRig = {
   distance: 9.4,
@@ -75,6 +75,8 @@ export type CinematicSceneProps = {
 }
 
 export function CinematicScene({ progressRef, reduced = false, isDesktop = true, onReady, className }: CinematicSceneProps) {
+  // annotation labels need room beside the specimen
+  const wideEnough = useMediaQuery('(min-width: 1200px)')
   const tier = useDeviceTier()
   const quality: SpecimenQuality = isDesktop ? tier : 'low'
   const layout = isDesktop ? HERO_PARAMS.layout.desktop : HERO_PARAMS.layout.mobile
@@ -114,7 +116,7 @@ export function CinematicScene({ progressRef, reduced = false, isDesktop = true,
         opacity={HERO_PARAMS.grid.opacity}
         progressRef={reduced ? undefined : progressRef}
       />
-      {isDesktop && (
+      {isDesktop && wideEnough && (
         <group position={layout.focus}>
           <SceneAnnotations progressRef={progressRef} radius={SPECIMEN_PARAMS.radius} reduced={reduced} />
         </group>

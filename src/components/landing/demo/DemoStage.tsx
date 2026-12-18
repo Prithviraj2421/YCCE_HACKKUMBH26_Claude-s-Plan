@@ -77,77 +77,77 @@ export function DemoStage({ state, rendered, interactive, reduced, runId, resetK
         <span className="annot absolute bottom-4 right-4 text-[0.5625rem]">{interactive ? 'drag to rotate' : 'standby'}</span>
       </div>
 
-      <AnimatePresence mode="wait">
-        {!rendered ? (
+      {/* One persistent canvas: it mounts (and compiles shaders) while the
+          pipeline steps play, then fades in at "Render experience". Re-runs
+          reuse it, so no new WebGL context / shader stall per run. */}
+      <div
+        className="absolute inset-0"
+        style={{ opacity: rendered ? 1 : 0, transition: `opacity ${reduced ? 0.2 : 1.1}s cubic-bezier(0.16,1,0.3,1)` }}
+        aria-hidden={!rendered}
+      >
+        <LazyCanvas
+          className="absolute inset-0"
+          camera={{ position: CAMERA[topic], fov: 35, near: 0.1, far: 60 }}
+          fallback={
+            <div className="flex h-full items-center justify-center">
+              <span className="annot">3D view unavailable on this device — use the controls</span>
+            </div>
+          }
+        >
+          <CameraPose topic={topic} resetKey={resetKey} />
+          <SceneLighting />
+          <Assemble key={`${runId}-${topic}-${rendered}`} reduced={reduced}>
+            {topic === 'heart' && (
+              <Heart
+                bpm={state.heart.bpm}
+                selected={state.heart.selected}
+                hovered={state.heart.hovered}
+                onSelect={onHeartSelect}
+                onHover={onHeartHover}
+                isolate={state.heart.isolate}
+                showLabels={interactive}
+                showFlow={interactive && !reduced}
+                interactive={interactive}
+              />
+            )}
+            {topic === 'molecule' && (
+              <Molecule
+                molecule={state.molecule.id}
+                highlightAtom={state.molecule.atom}
+                onAtomSelect={interactive ? onAtomSelect : undefined}
+                spin={!reduced && state.molecule.atom === null}
+              />
+            )}
+            {topic === 'orbit' && (
+              <OrbitSystem starMass={state.orbit.mass} planetDistance={state.orbit.distance} showTrail />
+            )}
+          </Assemble>
+          <OrbitControls
+            key={resetKey}
+            makeDefault
+            enabled={interactive}
+            enablePan={false}
+            enableZoom={false}
+            enableDamping
+            dampingFactor={0.08}
+            rotateSpeed={0.6}
+            minPolarAngle={0.35}
+            maxPolarAngle={Math.PI - 0.35}
+          />
+        </LazyCanvas>
+      </div>
+
+      <AnimatePresence>
+        {!rendered && (
           <motion.div
             key="waiting"
-            className="absolute inset-0 flex items-center justify-center"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
           >
             <span className="annot text-ash">{runId === 0 ? 'Awaiting a question' : 'Composing experience…'}</span>
-          </motion.div>
-        ) : (
-          <motion.div
-            key={`canvas-${runId}`}
-            className="absolute inset-0"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0.2 : 1.1, ease: EASE }}
-          >
-            <LazyCanvas
-              className="absolute inset-0"
-              camera={{ position: CAMERA[topic], fov: 35, near: 0.1, far: 60 }}
-              fallback={
-                <div className="flex h-full items-center justify-center">
-                  <span className="annot">3D view unavailable on this device — use the controls</span>
-                </div>
-              }
-            >
-              <CameraPose topic={topic} resetKey={resetKey} />
-              <SceneLighting />
-              <Assemble key={`${runId}-${topic}`} reduced={reduced}>
-                {topic === 'heart' && (
-                  <Heart
-                    bpm={state.heart.bpm}
-                    selected={state.heart.selected}
-                    hovered={state.heart.hovered}
-                    onSelect={onHeartSelect}
-                    onHover={onHeartHover}
-                    isolate={state.heart.isolate}
-                    showLabels={interactive}
-                    showFlow={interactive && !reduced}
-                    interactive={interactive}
-                  />
-                )}
-                {topic === 'molecule' && (
-                  <Molecule
-                    molecule={state.molecule.id}
-                    highlightAtom={state.molecule.atom}
-                    onAtomSelect={interactive ? onAtomSelect : undefined}
-                    spin={!reduced && state.molecule.atom === null}
-                  />
-                )}
-                {topic === 'orbit' && (
-                  <OrbitSystem starMass={state.orbit.mass} planetDistance={state.orbit.distance} showTrail />
-                )}
-              </Assemble>
-              <OrbitControls
-                key={resetKey}
-                makeDefault
-                enabled={interactive}
-                enablePan={false}
-                enableZoom={false}
-                enableDamping
-                dampingFactor={0.08}
-                rotateSpeed={0.6}
-                minPolarAngle={0.35}
-                maxPolarAngle={Math.PI - 0.35}
-              />
-            </LazyCanvas>
           </motion.div>
         )}
       </AnimatePresence>

@@ -363,3 +363,18 @@ export const FLOW_PATHS: { kind: 'deoxygenated' | 'oxygenated'; points: V3[] }[]
     ],
   },
 ]
+
+/**
+ * Cached per part: the heart appears in four canvases and its geometry is
+ * deterministic, so it is built once per page (~150–250 ms of main thread
+ * saved per additional heart). Shared geometries are never disposed.
+ */
+const partGeometryCache = new Map<string, ReturnType<typeof buildPartGeometry>>()
+export function getPartGeometry(spec: PartSpec) {
+  let g = partGeometryCache.get(spec.part)
+  if (!g) {
+    g = buildPartGeometry(spec)
+    partGeometryCache.set(spec.part, g)
+  }
+  return g
+}
