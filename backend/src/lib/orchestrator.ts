@@ -794,15 +794,18 @@ export async function objectSummary(sel: any) {
   clearTimeout(summaryTimer);
   summaryTimer = setTimeout(async () => {
     const st = S(); if (st.summaries[key] || st.selected?.id !== sel.id) return;
-    st.set({ summaries: { ...st.summaries, [key]: { text: "", loading: true } } });
     const parent = sel.parent ? st.objects.find((o) => o.id === sel.parent)?.name ?? sel.parent : undefined;
-    const ctx = { ...professorContext(), summaryOf: { id: sel.id, name: sel.name, role: sel.role, partOf: parent, description: sel.description, props: sel.props } };
+    // instant local summary from what the scene already knows; the AI text replaces it as it streams in
+    const quick = `**${sel.name}**${parent ? ` — part of ${parent}` : ""}${sel.role ? ` (${sel.role})` : ""}.${sel.description ? " " + sel.description : ""}`;
+    st.set({ summaries: { ...st.summaries, [key]: { text: quick, loading: true } } });
+    const pc: any = professorContext();
+    const ctx = { experiment: app.meta.title, concept: app.meta.concept, measurements: pc.measurements, parameters: pc.parameters, summaryOf: { id: sel.id, name: sel.name, role: sel.role, partOf: parent, description: sel.description, props: sel.props } };
     let text = "";
     try {
       const res = await post("/api/professor", { context: ctx, mode: "summary", lang: st.lang });
-      text = splitModel(await readStream(res, (t) => S().set((x) => ({ summaries: { ...x.summaries, [key]: { text: stripActions(splitModel(t).text), loading: true } } })))).text;
+      text = splitModel(await readStream(res, (t) => { const v = stripActions(splitModel(t).text); if (v.trim().length > 12) S().set((x) => ({ summaries: { ...x.summaries, [key]: { text: v, loading: true } } })); })).text;
       text = stripActions(text.replace(/@@ERROR[\s\S]*/, "")).trim();
     } catch { text = ""; }
-    S().set((x) => ({ summaries: { ...x.summaries, [key]: { text: text || `${sel.name}${parent ? ` — part of ${parent}` : ""}${sel.role ? ` (${sel.role})` : ""}.`, loading: false } } }));
-  }, 350);
+    S().set((x) => ({ summaries: { ...x.summaries, [key]: { text: text || quick, loading: false } } }));
+  }, 120);
 }
