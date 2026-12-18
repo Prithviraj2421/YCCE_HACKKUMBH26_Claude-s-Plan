@@ -17,8 +17,8 @@ export const brand = {
     domain: 'Education',
     problem: 'ED01',
   },
-  /** Where "Enter Studio" points until the real studio exists. */
-  studioHref: '#studio',
+  /** The backend Learning Studio (Next.js). Override with VITE_STUDIO_URL. */
+  studioHref: import.meta.env.VITE_STUDIO_URL ?? 'http://localhost:3000',
 } as const
 
 export const nav = [
