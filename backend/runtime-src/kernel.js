@@ -1666,6 +1666,31 @@ function applyFits() {
     F.applied = { base, shown: { p: n.position.clone(), s: n.scale.clone() } };
   }
 }
+// An organ model may never vanish: generated code (or a cutaway/opacity parameter) can hide its meshes, fade them
+// to 0 or shrink the root to nothing. Unless the LEARNER hid a part, every organ mesh stays visible with at least
+// a ghost opacity, so the subject is always on screen. Cheap: the mesh list is rebuilt twice a second.
+let organMeshes = [], organAnc = [], organScanAt = 0;
+function organVisibilityFloor() {
+  const T = K.three; if (!T) return;
+  const now = performance.now();
+  if (now - organScanAt > 500) {
+    organScanAt = now; organMeshes = [];
+    const overlay = new Set(); for (const g of K.flows) g.traverse((x) => overlay.add(x));
+    T.scene.traverse((o) => { if (o.userData?.anatomy) o.traverse((m) => { if (m.isMesh && !overlay.has(m) && !m.isSprite) organMeshes.push(m); }); });
+    // the learner's own hide choices win
+    const hidden = new Set(); for (const id of K.hidden) { const n = K.objects.get(id)?.obj; if (n) n.traverse((x) => hidden.add(x)); }
+    organMeshes = organMeshes.filter((m) => !hidden.has(m));
+    const anc = new Set();
+    for (const m of organMeshes) { let p = m.parent; while (p && !p.userData?.anatomy) { anc.add(p); p = p.parent; } if (p) anc.add(p); }
+    organAnc = [...anc];
+  }
+  for (const p of organAnc) { if (!p.visible) p.visible = true; if (p.scale.lengthSq() < 1e-8) p.scale.setScalar(1); }
+  for (const m of organMeshes) {
+    if (!m.visible) m.visible = true;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mt of mats) if (mt && mt.opacity !== undefined && mt.opacity < 0.15) { mt.opacity = 0.15; mt.transparent = true; mt.needsUpdate = true; }
+  }
+}
 function worldBox(o) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); return b.isEmpty() || !Number.isFinite(b.min.x) ? null : b; }
 function composeOrganScene() {
   const T = K.three; if (!T) return;
@@ -2258,6 +2283,7 @@ function frame(now) {
   if (explodeTarget.size) dampExplode(realDt);
   applyFits();
   applyLayers();
+  organVisibilityFloor();
   for (const mod of K.modules) for (const p of mod.particles) p.tick(K.time);
   for (const g of K.flows) if (g.parent) { try { g.userData.tick(K.playing ? realDt * K.speed : 0); } catch (e) { K.flows.delete(g); emit("log", { payload: "flow overlay stopped: " + e.message }); } }
   const T = K.three;
