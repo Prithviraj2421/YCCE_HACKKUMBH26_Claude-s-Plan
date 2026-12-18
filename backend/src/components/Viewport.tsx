@@ -64,11 +64,6 @@ function GenerationOverlay() {
                   </li>
                 ))}
               </ol>
-              <div className="nl-mono space-y-0.5 text-[11px] text-slate2">
-                {timings.firstToken && timings.submit && <div>first token · {((timings.firstToken - timings.submit) / 1000).toFixed(2)} s</div>}
-                {timings.metaReady && timings.submit && <div>scientific model · {((timings.metaReady - timings.submit) / 1000).toFixed(2)} s</div>}
-                {timings.codeComplete && timings.submit && <div>code complete · {((timings.codeComplete - timings.submit) / 1000).toFixed(2)} s</div>}
-              </div>
               {status === "error" && (
                 <div className="space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3" data-testid="generation-error">
                   <p className="text-xs leading-relaxed text-red-700 dark:text-red-200">{err || "Something went wrong while building this experiment."}</p>

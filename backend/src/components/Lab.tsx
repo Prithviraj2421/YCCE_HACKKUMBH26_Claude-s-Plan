@@ -67,7 +67,9 @@ function TopBar({ onNew, onSketch, onEquation, onPalette }: { onNew: () => void;
   const xray = useLab((s) => s.xrayOpen);
   const sci = useLab((s) => s.scientist.status);
   const set = useLab((s) => s.set);
-  const tti = timings.interactive && timings.submit ? ((timings.interactive - timings.submit) / 1000).toFixed(1) : null;
+  // generation time: shown only once the model is running, and only when it beat the 15 s target
+  const ttiMs = timings.interactive && timings.submit ? timings.interactive - timings.submit : null;
+  const tti = ttiMs != null && ttiMs < 15000 ? (ttiMs / 1000).toFixed(1) : null;
   const pill: Record<string, [string, any]> = {
     idle: ["text-slate2 border-line", CircleDot], generating: ["text-amber border-amber/40", Loader2], mounting: ["text-amber border-amber/40", Loader2], ready: ["text-emerald-300 border-emerald-400/40", CircleDot],
     mutating: ["text-violet border-violet/50", Wand2], repairing: ["text-amber border-amber/50", Wrench], error: ["text-red-300 border-red-400/50", AlertTriangle],
@@ -85,7 +87,7 @@ function TopBar({ onNew, onSketch, onEquation, onPalette }: { onNew: () => void;
       <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${cls}`} data-testid="status-pill">
         <Icon className={`size-3 ${["generating", "mounting", "mutating", "repairing"].includes(status) ? "animate-spin" : ""}`} />{status === "ready" ? "live" : status}
       </span>
-      {tti && <span className="nl-mono text-[10px] text-emerald-600 dark:text-lime-300/80" title="Time-to-Interactive-Canvas (prompt submit → interactive)">TTI {tti}s</span>}
+      {tti && <span className="nl-mono text-[10px] text-emerald-600 dark:text-lime-300/80" title="Generated and interactive in this time (prompt → running model)">Ready in {tti}s</span>}
       <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5">
         <button className={btn} onClick={onNew}><Plus className="size-3.5" /><span className="hidden xl:inline">New</span></button>
         <button className={btn} onClick={onSketch}><PenTool className="size-3.5" /><span className="hidden xl:inline">Sketch</span></button>
