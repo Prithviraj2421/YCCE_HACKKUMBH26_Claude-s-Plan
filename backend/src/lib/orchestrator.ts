@@ -363,7 +363,15 @@ export async function repair(err: any, manual = false) {
     repairing = false;
     if (wasStage === "mounting" && S().status === "ready") S().setStage("mount", "done");
   }
+  // a brand-new experiment that crashed on start and couldn't be repaired: regenerate it once from scratch automatically
+  const req = S().lastRequest;
+  if (S().status === "error" && wasStage === "mounting" && !manual && req && autoRegenFor !== req.prompt) {
+    autoRegenFor = req.prompt;
+    S().log("generation", `repair failed on a new experiment → regenerating once from scratch (${err.message})`);
+    void generate(req.prompt, req.opts ?? {});
+  }
 }
+let autoRegenFor: string | null = null;
 
 /** Mount and wait ~1.5 s for either a clean interactive state or a new runtime error. */
 async function mountAndAwait(app: GeneratedApp, restore: any) {
