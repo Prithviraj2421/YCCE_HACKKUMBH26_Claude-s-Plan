@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowUpRight, Type, PenTool, Sigma, Sparkles, AlertTriangle } from "lucide-react";
+import { ArrowUpRight, Type, PenTool, Sigma, Sparkles, AlertTriangle, ImagePlus } from "lucide-react";
 import { generate } from "@/lib/orchestrator";
 import { useLab } from "@/lib/store";
 import { EquationInput } from "./EquationInput";
 import { SketchModal } from "./SketchModal";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguagePicker } from "./LanguagePicker";
+import { MicButton } from "./MicButton";
+import { ImageModal } from "./ImageModal";
 
 const EXAMPLES = [
   "Explain electromagnetic induction with a magnet moving through a copper coil",
@@ -62,6 +64,7 @@ export function Home() {
   const [mode, setMode] = useState<"text" | "sketch" | "equation">("text");
   const [text, setText] = useState("");
   const [sketch, setSketch] = useState(false);
+  const [image, setImage] = useState<{ open: boolean; blob: Blob | null }>({ open: false, blob: null });
   const cfg = useConfigStatus();
   const missing = cfg && !cfg.status?.generation?.ok ? cfg.status.generation.missing : null;
   const go = (p: string) => { if (p.trim()) void generate(p.trim(), { mode: "text" }); };
@@ -79,7 +82,7 @@ export function Home() {
             <div className="absolute inset-1.5 rounded-full border border-violet/70" />
             <div className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber shadow-[0_0_10px_#FFB454]" />
           </div>
-          <span className="font-heading text-lg font-semibold tracking-wide">NeuroLab<span className="text-cyan"> OS</span></span>
+          <span className="font-heading text-lg font-semibold tracking-wide">Axiom</span>
         </div>
         <h1 className="text-center font-heading text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
           Don&apos;t just learn the universe.<br /><span className="bg-gradient-to-r from-cyan via-violet to-amber bg-clip-text text-transparent">Interact with it.</span>
@@ -88,8 +91,8 @@ export function Home() {
 
         <div className="mt-8 rounded-2xl border border-line bg-deep/85 p-2 shadow-2xl shadow-black/50 backdrop-blur">
           <div className="flex gap-1 p-1">
-            {([["text", "Describe", Type], ["sketch", "Sketch", PenTool], ["equation", "Equation", Sigma]] as const).map(([id, label, Icon]) => (
-              <button key={id} data-testid={`mode-${id}`} onClick={() => (id === "sketch" ? setSketch(true) : setMode(id))} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs ${mode === id ? "bg-panel text-cyan" : "text-slate2 hover:text-ink"}`}>
+            {([["text", "Describe", Type], ["sketch", "Sketch", PenTool], ["image", "Image", ImagePlus], ["equation", "Equation", Sigma]] as const).map(([id, label, Icon]) => (
+              <button key={id} data-testid={`mode-${id}`} onClick={() => (id === "sketch" ? setSketch(true) : id === "image" ? setImage({ open: true, blob: null }) : setMode(id))} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs ${mode === id ? "bg-panel text-cyan" : "text-slate2 hover:text-ink"}`}>
                 <Icon className="size-3.5" />{label}
               </button>
             ))}
@@ -102,10 +105,12 @@ export function Home() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(text); } }}
+                onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); setImage({ open: true, blob: f }); } }}
                 rows={2}
-                placeholder="e.g. How does a heat engine's efficiency depend on its reservoir temperatures?"
+                placeholder="e.g. How does a heat engine's efficiency depend on its reservoir temperatures?  (or tap the mic and speak · paste an image)"
                 className="min-h-[52px] flex-1 resize-none bg-transparent px-2 text-[15px] text-ink outline-none placeholder:text-slate2/50"
               />
+              <MicButton onText={(t) => setText((p) => (p.trim() ? p.trim() + " " : "") + t)} />
               <button data-testid="generate" onClick={() => go(text)} className="flex items-center gap-1.5 rounded-xl bg-cyan px-4 py-2.5 text-sm font-semibold text-void transition hover:brightness-110">
                 <Sparkles className="size-4" />Generate
               </button>
@@ -133,6 +138,7 @@ export function Home() {
         <div className="nl-mono mt-8 text-center text-[10px] uppercase tracking-[0.3em] text-slate2/60">Speak, sketch or write an equation · 12 Indian languages</div>
       </motion.div>
       <SketchModal open={sketch} onClose={() => setSketch(false)} />
+      <ImageModal open={image.open} initial={image.blob} onClose={() => setImage({ open: false, blob: null })} />
     </div>
   );
 }

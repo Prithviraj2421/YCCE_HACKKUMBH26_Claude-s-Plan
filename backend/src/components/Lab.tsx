@@ -78,7 +78,7 @@ function TopBar({ onNew, onSketch, onEquation, onPalette }: { onNew: () => void;
     <header className="flex h-11 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-b border-line bg-deep px-3">
       <button onClick={() => set({ view: "home" })} className="flex items-center gap-2" title="Home">
         <div className="relative size-6 rounded-md border border-cyan/50"><div className="absolute inset-1 rounded-full border border-violet/70" /><div className="absolute left-1/2 top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber" /></div>
-        <span className="font-heading text-sm font-semibold">NeuroLab<span className="text-cyan"> OS</span></span>
+        <span className="font-heading text-sm font-semibold">Axiom</span>
       </button>
       <div className="h-5 w-px bg-line" />
       <div className="min-w-0 max-w-[34vw] truncate font-heading text-sm text-ink" data-testid="experiment-title">{app?.meta.title ?? statusText ?? "New experiment"}</div>

@@ -1,4 +1,4 @@
-import { aiConfig, getModel, ConfigError } from "@/lib/server/llm";
+import { aiConfig, getModelChain, ConfigError } from "@/lib/server/llm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   }
   const status: Record<string, { ok: boolean; id?: string; missing?: string[] }> = {};
   for (const role of ["generation", "reasoning", "repair", "vision"] as const) {
-    try { status[role] = { ok: true, id: getModel(role).id }; }
+    try { const c = getModelChain(role); status[role] = { ok: true, id: c[0].id, chain: c.map((m) => m.id) } as any; }
     catch (e) { status[role] = { ok: false, missing: e instanceof ConfigError ? e.missing : [String(e)] }; }
   }
   return Response.json({ provider: cfg.provider || null, status });

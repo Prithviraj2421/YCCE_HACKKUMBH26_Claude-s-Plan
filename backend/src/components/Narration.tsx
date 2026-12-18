@@ -88,6 +88,18 @@ export function NarrationCaption() {
           <SpokenText text={n.text} upto={n.spokenChar} className="text-[15px] leading-snug" />
         </motion.div>
       )}
+      {n.phase === "live" && n.text && (
+        <motion.div key={"live-" + n.text.slice(0, 24)} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 10, opacity: 0 }} className="pointer-events-auto absolute bottom-3 left-1/2 z-20 w-[min(620px,92%)] -translate-x-1/2 rounded-xl border border-cyan/50 bg-deep/95 px-4 py-3 shadow-xl backdrop-blur" data-testid="live-caption">
+          <div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-cyan">
+            <span>Live explanation · step by step</span>
+            <span className="ml-auto flex gap-1">
+              <button onClick={toggleVoice} className="rounded p-1 text-slate2 hover:text-ink">{voiceOn ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}</button>
+              <button onClick={stopNarration} className="rounded p-1 text-slate2 hover:text-ink" title="Stop explanation"><SkipForward className="size-3.5" /></button>
+            </span>
+          </div>
+          <SpokenText text={n.text} upto={n.spokenChar} className="text-[15px] leading-snug" />
+        </motion.div>
+      )}
     </AnimatePresence>
   );
 }

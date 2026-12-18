@@ -19,6 +19,18 @@ function wav(pcm: Buffer, rate = 24000) {
   return Buffer.concat([h, pcm]);
 }
 
+// Free-tier TTS quotas are tiny (a few requests per minute). Remember which models are rate-limited or
+// unavailable and skip them until the cooldown ends, so callers fail fast to the browser voice
+// instead of waiting ~25 s on every line.
+const cooldown = new Map<string, number>();
+function coolFor(status: number, body: string) {
+  const retry = Number(/"retryDelay":\s*"(\d+)/.exec(body)?.[1] ?? 0);
+  if (status === 429) return Math.min(10 * 60_000, Math.max(30_000, retry * 1000));
+  if (status === 400 || status === 403 || status === 404) return 30 * 60_000; // model not available for this key
+  return 15_000;
+}
+const secondsUntil = (t: number) => Math.max(1, Math.round((t - Date.now()) / 1000));
+
 export async function POST(req: Request) {
   const { text, lang = "en", voice } = await req.json().catch(() => ({}));
   if (typeof text !== "string" || !text.trim() || text.length > 1500) return Response.json({ error: "bad-request" }, { status: 400 });
@@ -30,7 +42,12 @@ export async function POST(req: Request) {
   const style = process.env.AI_TTS_STYLE ?? "Say warmly and clearly, like a friendly teacher";
   void LANG_NAMES;
   let lastErr = "";
-  for (const model of models) {
+  const usable = models.filter((m) => (cooldown.get(m) ?? 0) <= Date.now());
+  if (!usable.length) {
+    const wait = secondsUntil(Math.min(...models.map((m) => cooldown.get(m) ?? 0)));
+    return Response.json({ error: "tts-cooldown", retryAfter: wait }, { status: 503, headers: { "Retry-After": String(wait) } });
+  }
+  for (const model of usable) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -39,9 +56,9 @@ export async function POST(req: Request) {
           contents: [{ parts: [{ text: style ? `${style}: ${text.trim()}` : text.trim() }] }],
           generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } },
         }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(12000),
       });
-      if (!r.ok) { lastErr = `${model}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`; continue; }
+      if (!r.ok) { const t = await r.text(); cooldown.set(model, Date.now() + coolFor(r.status, t)); lastErr = `${model}: HTTP ${r.status} ${t.slice(0, 200)}`; continue; }
       const j = await r.json();
       const part = j.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData?.data);
       if (!part) { lastErr = `${model}: no audio`; continue; }
@@ -52,5 +69,6 @@ export async function POST(req: Request) {
       lastErr = `${model}: ${(e as Error).message}`;
     }
   }
-  return Response.json({ error: "tts-failed", message: redact(lastErr) }, { status: 502 });
+  const next = Math.min(...models.map((m) => cooldown.get(m) ?? Date.now() + 15_000));
+  return Response.json({ error: "tts-failed", retryAfter: secondsUntil(next), message: redact(lastErr) }, { status: 502 });
 }

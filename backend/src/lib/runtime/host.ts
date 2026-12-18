@@ -6,7 +6,7 @@ import { COMMANDS, type Command, type CommandType, type Telemetry } from "../con
 
 const TELEMETRY_TYPES = new Set([
   "runtime-ready", "interactive", "state-changed", "object-selected", "measurement-updated", "boundary-reached",
-  "invariant", "check", "dom-event", "runtime-error", "snapshot", "ack", "heartbeat", "module-mounted", "log", "asset-request",
+  "invariant", "check", "dom-event", "runtime-error", "snapshot", "ack", "heartbeat", "module-mounted", "log", "asset-request", "narrate",
 ]);
 const MAX_MESSAGE_BYTES = 512 * 1024;
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -53,7 +53,7 @@ export class RuntimeHost {
     this.heartbeatFailed = false;
     const f = document.createElement("iframe");
     f.setAttribute("sandbox", "allow-scripts"); // NEVER allow-same-origin
-    f.setAttribute("title", "NeuroLab scientific sandbox");
+    f.setAttribute("title", "Axiom scientific sandbox");
     f.setAttribute("referrerpolicy", "no-referrer");
     f.setAttribute("allow", "");
     f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#07090F";

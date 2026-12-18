@@ -17,8 +17,12 @@ export const brand = {
     domain: 'Education',
     problem: 'ED01',
   },
-  /** Where "Enter Studio" points until the real studio exists. */
-  studioHref: '#studio',
+  /**
+   * "Enter Studio" buttons open the learning dashboard (the backend Next.js app).
+   * Set VITE_STUDIO_URL (e.g. in frontend/.env.local or at build time) to its URL; defaults to the
+   * backend's local dev server.
+   */
+  studioHref: (import.meta.env.VITE_STUDIO_URL as string | undefined) || 'http://localhost:3000',
 } as const
 
 export const nav = [

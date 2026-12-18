@@ -9,7 +9,8 @@ export interface AssetEntry {
   name: string;
   description: string;
   tags: string[];
-  format: "glb" | "gltf" | "obj" | "stl" | "pdb" | "points";
+  format: "glb" | "gltf" | "obj" | "stl" | "pdb" | "points" | "image" | "texture";
+  library?: boolean;
   file: string;
   bytes: number;
   license: string;
@@ -40,7 +41,7 @@ function specimenList(): { id: string; description: string }[] {
 export function catalogText() {
   const list = loadCatalog();
   const meshes = list.length
-    ? list.map((a) => `${a.id} — ${a.description}${a.parts?.length ? ` [parts: ${a.parts.slice(0, 12).join(", ")}]` : ""}${a.format === "pdb" ? " (real molecular structure: atoms + bonds, ball-and-stick)" : ""}`).join("\n")
+    ? list.map((a) => `${a.id} — ${a.description}${a.parts?.length ? ` [parts: ${a.parts.slice(0, 12).join(", ")}]` : ""}${a.format === "pdb" ? " (real molecular structure: atoms + bonds, ball-and-stick)" : ""}${a.format === "image" ? " (2D ILLUSTRATION: picture panel in 3D, or draw obj.userData.image in 2D)" : ""}${a.library ? " [library]" : ""}`).join("\n")
     : "(no mesh assets installed)";
   const specimens = specimenList().map((s) => `specimen:${s.id} — ${s.description} (GPU point cloud)`).join("\n");
   return `Meshes / molecules (await lab.asset(id, {size})):\n${meshes}\nPoint-cloud specimens (await lab.asset('specimen:<name>', {size, count, color})) — schematic, good for structure/atmosphere; recolor or animate per-point from your simulation:\n${specimens}`;

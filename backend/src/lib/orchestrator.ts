@@ -5,8 +5,9 @@ import { AppMeta, ProfessorAction, ScientistPlan, type GeneratedApp, type Teleme
 import { parseFrames, parseMetaJson, readStream, splitModel } from "./frames";
 import { useLab, GEN_STAGES } from "./store";
 import { runtimeHost } from "./runtime/host";
+import "./aitrace";
 import { runVerify } from "./proof";
-import { openIntroPending, runNarration, stopNarration, narrationActive } from "./narrator";
+import { openIntroPending, runNarration, stopNarration, narrationActive, liveNarrate } from "./narrator";
 
 const S = () => useLab.getState();
 const host = () => runtimeHost.get();
@@ -92,6 +93,10 @@ export function handleTelemetry(t: Telemetry) {
       if (t.origin === "host" || t.origin === "sandbox-ui") scheduleReaction(t, false);
       return;
     }
+    case "narrate":
+      s.log("telemetry", `narrate: ${String(t.payload?.text ?? "").slice(0, 120)}`, t);
+      liveNarrate(String(t.payload?.text ?? ""));
+      return;
     case "boundary-reached":
       s.log("telemetry", `boundary-reached ${t.key} = ${fmtv(t.value)} ${t.unit ?? ""} (${t.boundary})`, t);
       if (t.origin === "host" || t.origin === "sandbox-ui") scheduleReaction(t, true);

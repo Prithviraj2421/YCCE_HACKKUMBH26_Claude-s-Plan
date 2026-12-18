@@ -48,3 +48,14 @@ Code = body of `async (lab, THREE, math, app) => {}`. Runtime API documented in 
 - PowerShell `Set-Content` adds a BOM / mis-decodes UTF-8: write files with the Write/Edit tools or `[IO.File]::WriteAllText(..., UTF8Encoding($false))`.
 - Hidden browser pane throttles rAF/timers → TTI & repair timing look slow in tests; measure with the pane visible.
 - Gemini: `gemini-2.5-*` retired for new keys; 3.x rejects `reasoningEffort: minimal` (use `low`).
+
+## Visual library
+- `node scripts/library.mjs pick|fetch|search` builds `public/assets/lib/*` from `scripts/library-topics.json` (NIH 3D models via the site API, Servier illustrations; Sketchfab only if `SKETCHFAB_API_TOKEN` is set). Licenses gated to CC0/PD/CC BY/BY-SA. Entries are `library:true` in catalog.json (fetch-assets keeps them).
+- Generated code passes `lab.asset(id, {fallback: () => proceduralBuild()})`; a missing/failed asset shows the procedural build. Format `image` = billboard picture panel (`userData.image` for 2D).
+- GLTF textures load via `<img>` (ImageBitmapLoader uses fetch, blocked by CSP).
+
+## Model offload & input modes
+- `AI_OFFLOAD_<ROLE>="provider:model,..."` (llm.ts `offloadChain`) runs a role on Groq/OpenRouter/Cerebras/… BEFORE the main Gemini chain; keys `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`.
+- Groq-only routes: `/api/quiz`, `/api/translate` (Gemini fallback), `/api/suggest` (situations), `/api/transcribe` (Whisper voice input).
+- Image input = `ImageModal` → `/api/vision` (offloaded to `groq:qwen/qwen3.8-27b`). Equation `normalizeLogs`: log = base 10, ln = natural.
+- `src/lib/aitrace.ts` wraps `fetch` to record each AI call (task, real model id, time) for X-Ray "Models at work".

@@ -50,7 +50,7 @@ export function buildSrcdoc(opts: { origin: string; sessionId: string; instanceI
   window.onerror = function(msg, src, line, col, err){ report(err || new Error(String(msg) + ' @' + line + ':' + col), 'async'); return true; };
   window.addEventListener('unhandledrejection', function(e){ report(e.reason, 'async'); e.preventDefault(); });
   // network APIs are blocked by CSP; also remove the obvious handles
-  try { window.fetch = function(){ return Promise.reject(new Error('network disabled in NeuroLab sandbox')); }; window.XMLHttpRequest = undefined; window.WebSocket = undefined; } catch(e) {}
+  try { window.fetch = function(){ return Promise.reject(new Error('network disabled in Axiom sandbox')); }; window.XMLHttpRequest = undefined; window.WebSocket = undefined; } catch(e) {}
 })();`;
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">

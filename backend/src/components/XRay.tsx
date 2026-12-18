@@ -1,7 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { X, Bug, Activity, Code2, Database, Timer, GitBranch, Wrench, FlaskConical, Search, Zap } from "lucide-react";
+import { X, Bug, Activity, Code2, Database, Timer, GitBranch, Wrench, FlaskConical, Search, Zap, Cpu, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { useAITrace } from "@/lib/aitrace";
 import { useLab, type XKind } from "@/lib/store";
 import { injectCodeFault, repair } from "@/lib/orchestrator";
 
@@ -9,16 +10,16 @@ const KIND_COLOR: Record<XKind, string> = {
   telemetry: "text-cyan", command: "text-violet", generation: "text-sky-300", mutation: "text-fuchsia-300", repair: "text-amber",
   scientist: "text-emerald-300", professor: "text-indigo-300", error: "text-red-400", timing: "text-lime-300", validation: "text-teal-300", proof: "text-emerald-400",
 };
-type View = "events" | "source" | "state" | "timing" | "mutations";
+type View = "models" | "events" | "source" | "state" | "timing" | "mutations";
 
 const redact = (v: unknown) => JSON.stringify(v, (k, x) => (/key|token|secret|authorization/i.test(k) ? "[REDACTED]" : x), 2);
 
 export function XRay() {
   const open = useLab((s) => s.xrayOpen);
   const set = useLab((s) => s.set);
-  const [view, setView] = useState<View>("events");
+  const [view, setView] = useState<View>("models");
   if (!open) return null;
-  const views: [View, string, any][] = [["events", "Event stream", Activity], ["source", "Generated source", Code2], ["state", "Scientific state", Database], ["timing", "Timing & model", Timer], ["mutations", "Mutations & repairs", GitBranch]];
+  const views: [View, string, any][] = [["models", "Models at work", Cpu], ["events", "Event stream", Activity], ["source", "Generated source", Code2], ["state", "Scientific state", Database], ["timing", "Timing & model", Timer], ["mutations", "Mutations & repairs", GitBranch]];
   return (
     <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute inset-x-3 bottom-3 top-14 z-40 flex flex-col overflow-hidden rounded-xl border border-violet/40 bg-deep/97 shadow-2xl shadow-black/60 backdrop-blur" data-testid="xray">
       <div className="flex items-center gap-1 border-b border-line px-3 py-2">
@@ -33,6 +34,7 @@ export function XRay() {
         </div>
       </div>
       <div className="min-h-0 flex-1">
+        {view === "models" && <Models />}
         {view === "events" && <Events />}
         {view === "source" && <Source />}
         {view === "state" && <StateView />}
@@ -40,6 +42,58 @@ export function XRay() {
         {view === "mutations" && <Mutations />}
       </div>
     </motion.div>
+  );
+}
+
+const PROVIDER_COLOR: Record<string, string> = { gemini: "text-sky-300 border-sky-400/40", groq: "text-orange-300 border-orange-400/40", openrouter: "text-fuchsia-300 border-fuchsia-400/40", cerebras: "text-emerald-300 border-emerald-400/40", ollama: "text-lime-300 border-lime-400/40", mistral: "text-amber border-amber/40" };
+
+/** Live view of which AI model is doing which task — from real responses (model ids come from the server). */
+function Models() {
+  const calls = useAITrace((s) => s.calls);
+  const [, tick] = useState(0);
+  const running = calls.filter((c) => c.status === "running");
+  useEffect(() => { if (!running.length) return; const t = setInterval(() => tick((x) => x + 1), 250); return () => clearInterval(t); }, [running.length]);
+  const byModel = new Map<string, { n: number; ok: number; ms: number; tasks: Set<string> }>();
+  for (const c of calls) {
+    if (!c.model || c.status === "running") continue;
+    const r = byModel.get(c.model) ?? { n: 0, ok: 0, ms: 0, tasks: new Set<string>() };
+    r.n++; if (c.status === "ok") r.ok++; r.ms += c.ms ?? 0; r.tasks.add(c.task); byModel.set(c.model, r);
+  }
+  const list = calls.slice(-120).reverse();
+  return (
+    <div className="grid h-full grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="nl-mono min-h-0 overflow-auto border-r border-line text-[11px]" data-testid="xray-models">
+        {list.length === 0 && <p className="p-4 text-xs text-slate2">No AI calls yet — generate an experiment, ask the Professor, take the quiz… every model call appears here live.</p>}
+        {list.map((c) => {
+          const pc = PROVIDER_COLOR[c.provider ?? ""] ?? "text-slate2 border-line";
+          const ms = c.ms ?? Date.now() - c.started;
+          return (
+            <div key={c.id} className={`flex items-start gap-2 border-b border-line/30 px-3 py-1.5 ${c.status === "running" ? "bg-violet/5" : ""}`}>
+              {c.status === "running" ? <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-violet" /> : c.status === "ok" ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-400" /> : <XCircle className="mt-0.5 size-3.5 shrink-0 text-red-400" />}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-ink">{c.task}</span>
+                  {c.model ? <span className={`rounded border px-1.5 py-px text-[10px] ${pc}`}>{c.model}</span> : c.status === "running" ? <span className="text-[10px] text-slate2">waiting for model…</span> : null}
+                </div>
+                {c.detail && <div className="truncate text-slate2/80">“{c.detail}”</div>}
+                {c.note && <div className={c.status === "error" ? "text-amber" : "text-slate2"}>{c.note}</div>}
+              </div>
+              <span className={`shrink-0 ${c.status === "running" ? "text-violet" : "text-slate2"}`}>{(ms / 1000).toFixed(1)} s</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="min-h-0 overflow-auto p-3 text-xs">
+        <h4 className="mb-2 text-[10px] uppercase tracking-widest text-slate2">Now working</h4>
+        {running.length === 0 ? <p className="mb-4 text-slate2">All models idle.</p> : running.map((c) => <div key={c.id} className="nl-mono mb-1 text-[11px] text-violet">● {c.model ?? "…"} — {c.task}</div>)}
+        <h4 className="mb-2 mt-3 text-[10px] uppercase tracking-widest text-slate2">Models this session</h4>
+        <table className="nl-mono w-full text-[11px]"><tbody>
+          {[...byModel.entries()].map(([m, r]) => (
+            <tr key={m} className="align-top"><td className={`py-1 pr-2 ${(PROVIDER_COLOR[m.split("/")[0]] ?? "text-ink").split(" ")[0]}`}>{m}</td><td className="py-1 pr-2 text-slate2">{r.n} call{r.n > 1 ? "s" : ""} · {r.ok} ok · avg {(r.ms / r.n / 1000).toFixed(1)} s<div className="text-slate2/70">{[...r.tasks].join(" · ")}</div></td></tr>
+          ))}
+        </tbody></table>
+      </div>
+    </div>
   );
 }
 

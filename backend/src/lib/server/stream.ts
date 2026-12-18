@@ -5,8 +5,10 @@ import { withCatalog } from "./assets";
 const FIRST_TOKEN_MS = Number(process.env.AI_FIRST_TOKEN_TIMEOUT_MS || 20000);
 
 /** Reasoning ("thinking") effort per role — the biggest latency lever on Gemini 3.x. */
-function providerOptions(m: { provider: string }, role: Role) {
+function providerOptions(m: { provider: string; id?: string; offload?: boolean }, role: Role) {
   if (m.provider === "anthropic" || m.provider === "ollama") return undefined;
+  // offload providers: only gpt-oss understands reasoningEffort reliably; others get their defaults
+  if (m.offload) return m.provider === "groq" && /gpt-oss/.test(m.id ?? "") ? { groq: { reasoningEffort: "low" } } : undefined;
   const effort = process.env[`AI_EFFORT_${role.toUpperCase()}`] || process.env.AI_REASONING_EFFORT || "low";
   return effort === "default" ? undefined : { [m.provider]: { reasoningEffort: effort } };
 }
@@ -58,7 +60,7 @@ export function streamModel(role: Role, system: string, messages: ModelMessage[]
         if (!streamErr) { if (!emitted) c.enqueue(enc.encode(`@@MODEL ${m.id}\n@@ERROR model returned an empty response\n`)); break; }
         const msg = redact(describeError(streamErr));
         console.error(`[neurolab] ${m.id} failed:`, msg.slice(0, 300));
-        if (!emitted && isFallbackable(streamErr) && m !== chain[chain.length - 1]) {
+        if (!emitted && (isFallbackable(streamErr) || m.offload) && m !== chain[chain.length - 1]) {
           failures.push(`${m.id}: ${msg.match(/HTTP \d+/)?.[0] ?? "error"}`);
           continue;
         }
@@ -94,7 +96,7 @@ export async function completeModel(role: Role, system: string, messages: ModelM
     } catch (e) {
       last = e;
       console.error(`[neurolab] ${m.id} failed:`, redact(describeError(e)).slice(0, 300));
-      if (!isFallbackable(e)) break;
+      if (!isFallbackable(e) && !m.offload) break;
     }
   }
   throw new Error(redact(describeError(last)).slice(0, 500));

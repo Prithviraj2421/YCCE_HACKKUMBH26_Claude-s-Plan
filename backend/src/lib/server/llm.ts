@@ -11,7 +11,43 @@ const PRESETS: Record<string, string> = {
   together: "https://api.together.xyz/v1",
   deepseek: "https://api.deepseek.com/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+  cerebras: "https://api.cerebras.ai/v1",
+  mistral: "https://api.mistral.ai/v1",
 };
+
+/** Keys for "offload" providers (separate from AI_API_KEY, which belongs to AI_PROVIDER). */
+const KEY_ENV: Record<string, string> = {
+  groq: "GROQ_API_KEY", openrouter: "OPENROUTER_API_KEY", cerebras: "CEREBRAS_API_KEY", mistral: "MISTRAL_API_KEY",
+  gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY", together: "TOGETHER_API_KEY", deepseek: "DEEPSEEK_API_KEY",
+};
+
+export type ChainModel = ReturnType<typeof getModel> & { offload?: boolean };
+
+/**
+ * Per-role offload: AI_OFFLOAD_<ROLE>="groq:openai/gpt-oss-120b,openrouter:qwen/qwen3-coder:free".
+ * These are tried BEFORE the main provider, so light work stops spending the main (Gemini) quota.
+ * Entries whose key is missing are skipped silently; the main chain stays as the fallback.
+ */
+export function offloadChain(role: Role): ChainModel[] {
+  const raw = process.env[`AI_OFFLOAD_${role.toUpperCase()}`] || "";
+  const out: ChainModel[] = [];
+  for (const item of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const i = item.indexOf(":");
+    if (i < 1) continue;
+    const provider = item.slice(0, i).toLowerCase(), id = item.slice(i + 1);
+    if (provider === "ollama") {
+      const base = (process.env.OLLAMA_BASE_URL || "http://localhost:11434").replace(/\/$/, "") + "/v1";
+      out.push({ model: createOpenAICompatible({ name: "ollama", baseURL: base }).chatModel(id), id: `ollama/${id}`, provider, offload: true });
+      continue;
+    }
+    const key = process.env[KEY_ENV[provider] ?? ""] || (provider === (process.env.AI_PROVIDER || "").toLowerCase() ? process.env.AI_API_KEY : "");
+    const baseURL = PRESETS[provider];
+    if (!key || !baseURL) continue;
+    const p = createOpenAICompatible({ name: provider, baseURL, apiKey: key });
+    out.push({ model: p.chatModel(id), id: `${provider}/${id}`, provider, offload: true });
+  }
+  return out;
+}
 
 export class ConfigError extends Error {
   constructor(public missing: string[]) {
@@ -34,12 +70,19 @@ export function aiConfig() {
 }
 
 /** Primary model for the role followed by AI_FALLBACK_MODELS (comma-separated, same provider). */
-export function getModelChain(role: Role) {
+export function getModelChain(role: Role): ChainModel[] {
+  const off = offloadChain(role);
+  let main: ChainModel[] = [];
+  try { main = mainChain(role); } catch (e) { if (!off.length) throw e; }
+  return [...off, ...main.filter((m) => !off.some((o) => o.id === m.id))];
+}
+
+function mainChain(role: Role): ChainModel[] {
   const primary = getModel(role);
   const fallbacks = (process.env.AI_FALLBACK_MODELS || "").split(",").map((s) => s.trim()).filter(Boolean);
   const chain = [primary];
   for (const id of fallbacks) {
-    try { const m = getModel(role, id); if (!chain.some((c) => c.id === m.id)) chain.push(m); } catch {}
+    try { const m = getModel(role, id) as ChainModel; if (!chain.some((c) => c.id === m.id)) chain.push(m); } catch {}
   }
   return chain;
 }
@@ -81,7 +124,7 @@ export function configErrorResponse(e: unknown) {
 export function redact(s: string) {
   const key = process.env.AI_API_KEY;
   let out = s;
-  if (key && key.length > 6) out = out.split(key).join("[REDACTED]");
+  for (const k of [key, ...Object.values(KEY_ENV).map((n) => process.env[n])]) if (k && k.length > 6) out = out.split(k).join("[REDACTED]");
   return out.replace(/(sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[REDACTED]");
 }
 

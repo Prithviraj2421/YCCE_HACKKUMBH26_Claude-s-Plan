@@ -1,7 +1,7 @@
 // Fetches the curated, open-licensed asset shortlist into public/assets and writes catalog.json.
 // Geometry only (no simulation logic). Re-run safely: existing files are kept.
 // Sources/licenses verified 2026-12-18 — see THIRD_PARTY_NOTICES.md.
-import { mkdirSync, existsSync, writeFileSync, statSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, existsSync, writeFileSync, readFileSync, statSync, renameSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
@@ -83,5 +83,8 @@ for (const a of LOCAL) {
   catalog.push({ ...a, bytes: statSync(out).size });
   console.log(`✓ ${a.id} (local) ${(statSync(out).size / 1024).toFixed(0)} KB`);
 }
+// keep the visual-library entries written by scripts/library.mjs
+const prev = existsSync(join(dir, "catalog.json")) ? JSON.parse(readFileSync(join(dir, "catalog.json"), "utf8")) : [];
+catalog.push(...prev.filter((a) => a.library && !catalog.some((c) => c.id === a.id)));
 writeFileSync(join(dir, "catalog.json"), JSON.stringify(catalog, null, 1));
 console.log(`catalog: ${catalog.length} assets, ${(catalog.reduce((s, a) => s + a.bytes, 0) / 1048576).toFixed(1)} MB`);

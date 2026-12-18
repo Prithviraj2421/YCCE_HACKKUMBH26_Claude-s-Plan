@@ -7,7 +7,7 @@ const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin"] }
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "NeuroLab OS — Generative Scientific Laboratory",
+  title: "Axiom — Generative Scientific Laboratory",
   description: "Don't just learn the universe. Interact with it.",
 };
 

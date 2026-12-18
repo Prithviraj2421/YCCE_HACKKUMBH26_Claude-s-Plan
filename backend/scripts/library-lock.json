@@ -1,0 +1,348 @@
+{
+ "heartDiagram": {
+  "source": "servier",
+  "slug": "heart",
+  "name": "Heart",
+  "url": "https://smart.servier.com/smart_image/heart/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/coeur.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "neuronDiagram": {
+  "source": "servier",
+  "slug": "neuron",
+  "name": "Neuron",
+  "url": "https://smart.servier.com/smart_image/neuron/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/neurone01.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "nephronDiagram": {
+  "source": "servier",
+  "slug": "nephron",
+  "name": "Nephron",
+  "url": "https://smart.servier.com/smart_image/nephron/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/nephron_01.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "lungDiagram": {
+  "source": "servier",
+  "slug": "lungs",
+  "name": "Trachea and bronchi",
+  "url": "https://smart.servier.com/smart_image/lungs/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/poumon_01.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "alveolusDiagram": {
+  "source": "servier",
+  "slug": "intrapulmonary-airways-lungs",
+  "name": "Intrapulmonary airways",
+  "url": "https://smart.servier.com/smart_image/intrapulmonary-airways-lungs/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/poumon_10.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "mitochondrionDiagram": {
+  "source": "servier",
+  "slug": "mitochondria",
+  "name": "Mitochondria",
+  "url": "https://smart.servier.com/smart_image/mitochondria/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/mito1.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "dnaDiagram": {
+  "source": "servier",
+  "slug": "dna",
+  "name": "DNA",
+  "url": "https://smart.servier.com/smart_image/dna/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/adn_01.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "bloodVesselDiagram": {
+  "source": "servier",
+  "slug": "artery-layered-representation",
+  "name": "Arterial tunics",
+  "url": "https://smart.servier.com/smart_image/artery-layered-representation/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/Tuniques_artere3.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "virusDiagram": {
+  "source": "servier",
+  "slug": "sars-cov-2",
+  "name": "Sars-cov-2",
+  "url": "https://smart.servier.com/smart_image/sars-cov-2/",
+  "image": "https://smart.servier.com/wp-content/uploads/2022/06/sars-cov-2-a.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "bacteriaDiagram": {
+  "source": "servier",
+  "slug": "bacterium",
+  "name": "Bacterium",
+  "url": "https://smart.servier.com/smart_image/bacterium/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/bacterie_f.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "heartConductionDiagram": {
+  "source": "servier",
+  "slug": "heart-conduction",
+  "name": "Heart conduction",
+  "url": "https://smart.servier.com/smart_image/heart-conduction/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/coeur_13.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "cellDiagram": {
+  "source": "servier",
+  "slug": "cell",
+  "name": "Empty cell",
+  "url": "https://smart.servier.com/smart_image/cell/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/cellule.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "eyeDiagram": {
+  "source": "servier",
+  "slug": "eye-structure",
+  "name": "Eye structure",
+  "url": "https://smart.servier.com/smart_image/eye-structure/",
+  "image": "https://smart.servier.com/wp-content/uploads/2016/10/Eye-structure.png",
+  "author": "Servier Medical Art",
+  "license": "CC BY 4.0",
+  "licenseSlug": "by"
+ },
+ "heartModel": {
+  "source": "nih3d",
+  "entry": "3DPX-022787",
+  "url": "https://3d.nih.gov/entries/3DPX-022787",
+  "license": "Public Domain",
+  "licenseSlug": "pd",
+  "glb": "https://3d.nih.gov/api/submissions/37664/runs/89c4cfd7-7780-4e93-82ca-4f5b092b07a1/output-files/1458485"
+ },
+ "heartAtlas": {
+  "source": "nih3d",
+  "entry": "3DPX-021000",
+  "url": "https://3d.nih.gov/entries/3DPX-021000",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43511/runs/13694689-bc44-47a5-b6ec-f1180bc177d1/output-files/2111053"
+ },
+ "brainModel": {
+  "source": "nih3d",
+  "entry": "3DPX-021161",
+  "url": "https://3d.nih.gov/entries/3DPX-021161",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43648/runs/32ff69ef-ae74-4c0e-86d1-27cd28b3d371/output-files/2120336"
+ },
+ "brainAtlas": {
+  "source": "nih3d",
+  "entry": "3DPX-020960",
+  "url": "https://3d.nih.gov/entries/3DPX-020960",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43470/runs/f52c89d4-eb74-4e88-96f8-970693e358c4/output-files/2107733"
+ },
+ "lungsModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020974",
+  "url": "https://3d.nih.gov/entries/3DPX-020974",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43484/runs/fb5756e9-4c31-4b28-978a-73d6196d05b7/output-files/2107383"
+ },
+ "bronchiModel": {
+  "source": "nih3d",
+  "entry": "3DPX-021010",
+  "url": "https://3d.nih.gov/entries/3DPX-021010",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43521/runs/54af182e-5f88-45a0-9b41-65c8825a8209/output-files/2110446"
+ },
+ "tracheaModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020991",
+  "url": "https://3d.nih.gov/entries/3DPX-020991",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43502/runs/f1442b59-3651-4a19-8593-e9bc1ccda3cf/output-files/2110254"
+ },
+ "larynxModel": {
+  "source": "nih3d",
+  "entry": "3DPX-021006",
+  "url": "https://3d.nih.gov/entries/3DPX-021006",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43517/runs/18a4e871-4d70-41ef-9fb4-b2ce8ef9593d/output-files/2111026"
+ },
+ "kidneyModel": {
+  "source": "nih3d",
+  "entry": "3DPX-021001",
+  "url": "https://3d.nih.gov/entries/3DPX-021001",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43512/runs/e8e9ce96-1c9d-47b7-8ff9-b68f691614e9/output-files/2110644"
+ },
+ "bladderModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020995",
+  "url": "https://3d.nih.gov/entries/3DPX-020995",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43506/runs/f11fd108-debc-48c3-b71e-1d3d0c317f43/output-files/2111069"
+ },
+ "liverModel": {
+  "source": "nih3d",
+  "entry": "3DPX-021007",
+  "url": "https://3d.nih.gov/entries/3DPX-021007",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43518/runs/4cfaec67-53a5-4fcb-bfae-58c8dc2d524d/output-files/2111087"
+ },
+ "pancreasModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020983",
+  "url": "https://3d.nih.gov/entries/3DPX-020983",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43494/runs/1d0fcc80-9fdc-4328-a332-357baa1e6fd1/output-files/2110209"
+ },
+ "spleenModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020989",
+  "url": "https://3d.nih.gov/entries/3DPX-020989",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43500/runs/b22dfe40-46ee-4d13-bcae-9ebcc14e3153/output-files/2111078"
+ },
+ "smallIntestine": {
+  "source": "nih3d",
+  "entry": "3DPX-020987",
+  "url": "https://3d.nih.gov/entries/3DPX-020987",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43498/runs/eca93af9-368d-4665-b01d-2e14499d9638/output-files/2110817"
+ },
+ "largeIntestine": {
+  "source": "nih3d",
+  "entry": "3DPX-021005",
+  "url": "https://3d.nih.gov/entries/3DPX-021005",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43516/runs/dee45133-a4e1-481c-ad51-a3747f246b0a/output-files/2110826"
+ },
+ "eyeModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020998",
+  "url": "https://3d.nih.gov/entries/3DPX-020998",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43509/runs/bd63665b-748c-45c7-9ed2-0e7df356a986/output-files/2111587"
+ },
+ "kneeJoint": {
+  "source": "nih3d",
+  "entry": "3DPX-021003",
+  "url": "https://3d.nih.gov/entries/3DPX-021003",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43514/runs/114e1aaa-c591-461f-8d68-338a797b203d/output-files/2110198"
+ },
+ "pelvisModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020984",
+  "url": "https://3d.nih.gov/entries/3DPX-020984",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43495/runs/0b5d6019-a682-41c2-847c-3b6479345bd9/output-files/2110473"
+ },
+ "spinalCord": {
+  "source": "nih3d",
+  "entry": "3DPX-020988",
+  "url": "https://3d.nih.gov/entries/3DPX-020988",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43499/runs/c6931278-67ab-42a0-8052-9c29a0b8b811/output-files/2110151"
+ },
+ "bloodVessels": {
+  "source": "nih3d",
+  "entry": "3DPX-020997",
+  "url": "https://3d.nih.gov/entries/3DPX-020997",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43508/runs/31f589c5-3fd0-4cab-ad6f-18b4a382bf4c/output-files/2110188"
+ },
+ "lymphNode": {
+  "source": "nih3d",
+  "entry": "3DPX-021009",
+  "url": "https://3d.nih.gov/entries/3DPX-021009",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43520/runs/da357c2f-d12e-48c9-97da-355e78907ee3/output-files/2111044"
+ },
+ "thymusModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020990",
+  "url": "https://3d.nih.gov/entries/3DPX-020990",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43501/runs/1e2bc6c4-4b07-4fb4-a8af-940c469ad2fe/output-files/2110218"
+ },
+ "uterusModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020996",
+  "url": "https://3d.nih.gov/entries/3DPX-020996",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43507/runs/25184dac-29f4-441a-acea-2338f8f59628/output-files/2110253"
+ },
+ "placentaModel": {
+  "source": "nih3d",
+  "entry": "3DPX-020985",
+  "url": "https://3d.nih.gov/entries/3DPX-020985",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/43496/runs/b7cc0f72-0bf6-491d-b349-3a8dac1b83f0/output-files/2111123"
+ },
+ "skullModel": {
+  "source": "nih3d",
+  "entry": "3DPX-016801",
+  "url": "https://3d.nih.gov/entries/3DPX-016801",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/33656/runs/aa9a7ce7-b714-492c-9e0f-cb96a24bd914/output-files/1058708"
+ },
+ "neuronModel": {
+  "source": "nih3d",
+  "entry": "3DPX-000142",
+  "url": "https://3d.nih.gov/entries/3DPX-000142",
+  "license": "Public Domain",
+  "licenseSlug": "pd",
+  "glb": "https://3d.nih.gov/api/submissions/30871/runs/c42b9331-b2aa-4f35-a82c-5ca619b922c5/output-files/838482"
+ },
+ "neuronSurface": {
+  "source": "nih3d",
+  "entry": "3DPX-011792",
+  "url": "https://3d.nih.gov/entries/3DPX-011792",
+  "license": "CC-BY",
+  "licenseSlug": "by",
+  "glb": "https://3d.nih.gov/api/submissions/34634/runs/71f8da4e-09af-45c3-ac45-6a68461e4e55/output-files/1203775"
+ }
+}

@@ -7,23 +7,38 @@ import { askProfessor, mutate, runScientist, stopScientist, command, runAction, 
 import { fmt } from "@/lib/proof";
 import { RichText } from "./RichText";
 import { readAloud } from "@/lib/narrator";
-import { Volume2, Square as StopIcon } from "lucide-react";
+import { Volume2, Square as StopIcon, ListChecks } from "lucide-react";
+import { useQuiz, prepareQuiz } from "@/lib/quiz";
+import { QuizPanel } from "./QuizPanel";
+import { MicButton } from "./MicButton";
+import { useSituations, syncFromMeta, moreSituations, applySituation } from "@/lib/situations";
+import { Zap, Loader2, Plus } from "lucide-react";
 
-type Tab = "professor" | "inspector" | "scientist" | "proof";
+type Tab = "professor" | "inspector" | "scientist" | "proof" | "quiz";
 
 export function SidePanel() {
   const [tab, setTab] = useState<Tab>("professor");
   const selected = useLab((s) => s.selected);
   const sci = useLab((s) => s.scientist.status);
+  const appId = useLab((s) => s.app?.id);
+  const status = useLab((s) => s.status);
+  const narr = useLab((s) => s.narration.phase);
+  const quizPhase = useQuiz((s) => s.phase);
+  const quizApp = useQuiz((s) => s.appId);
+  const quizSeen = useQuiz((s) => s.seen);
   useEffect(() => { if (selected) setTab("inspector"); }, [selected]);
   useEffect(() => { if (sci === "planning") setTab("scientist"); }, [sci]);
-  const tabs: [Tab, string, any][] = [["professor", "Professor", GraduationCap], ["inspector", "Inspector", Box], ["scientist", "Scientist", FlaskConical], ["proof", "Proof", ShieldCheck]];
+  // Once the visualization has been explained, prepare the quiz in the background (Groq only).
+  useEffect(() => { if (appId && status === "ready" && narr === "done") void prepareQuiz(); }, [appId, status, narr]);
+  const quizNew = quizPhase === "ready" && quizApp === appId && !quizSeen;
+  const tabs: [Tab, string, any][] = [["professor", "Professor", GraduationCap], ["inspector", "Inspector", Box], ["scientist", "Scientist", FlaskConical], ["proof", "Proof", ShieldCheck], ["quiz", "Quiz", ListChecks]];
   return (
     <div className="flex h-full min-h-0 flex-col bg-deep">
       <div className="flex border-b border-line">
         {tabs.map(([id, label, Icon]) => (
           <button key={id} data-testid={`tab-${id}`} onClick={() => setTab(id)} className={`relative flex flex-1 items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium ${tab === id ? "text-cyan" : "text-slate2 hover:text-ink"}`}>
             <Icon className="size-3.5" />{label}
+            {id === "quiz" && quizNew && <span className="absolute right-2 top-2 size-1.5 animate-pulse rounded-full bg-amber" />}
             {tab === id && <motion.span layoutId="tabline" className="absolute inset-x-3 -bottom-px h-px bg-cyan" />}
           </button>
         ))}
@@ -33,6 +48,7 @@ export function SidePanel() {
         {tab === "inspector" && <Inspector />}
         {tab === "scientist" && <Scientist />}
         {tab === "proof" && <ProofView />}
+        {tab === "quiz" && <QuizPanel />}
       </div>
     </div>
   );
@@ -98,15 +114,7 @@ function Professor() {
         ))}
         <div ref={end} />
       </div>
-      {app && app.meta.suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 border-t border-line/60 px-3 pt-2">
-          {app.meta.suggestions.slice(0, 3).map((s, i) => (
-            <button key={i} onClick={() => mutate(s)} className="rounded-full border border-line bg-panel/60 px-2.5 py-1 text-[11px] text-slate2 hover:border-violet hover:text-ink" title="Apply as an in-place mutation">
-              <Wand2 className="mr-1 inline size-3 text-violet" />{s}
-            </button>
-          ))}
-        </div>
-      )}
+      {app && <Situations />}
       <div className="p-3">
         <div className="mb-1.5 flex gap-1 text-[10px]">
           {(["ask", "mutate", "predict"] as const).map((m) => (
@@ -125,6 +133,7 @@ function Professor() {
             placeholder={!app ? "Generate an experiment first" : mode === "mutate" ? "e.g. add air friction and plot total energy" : mode === "predict" ? "e.g. doubling the length doubles the period" : "Why does the output change like that?"}
             className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent text-[13px] text-ink outline-none placeholder:text-slate2/60"
           />
+          <MicButton size="sm" onText={(t) => setText((p) => (p.trim() ? p.trim() + " " : "") + t)} />
           <button data-testid="professor-send" onClick={submit} disabled={!app || busy} className="flex size-8 items-center justify-center rounded-md bg-cyan/15 text-cyan hover:bg-cyan/25 disabled:opacity-40">
             {mode === "mutate" ? <Wand2 className="size-4" /> : <Send className="size-4" />}
           </button>
@@ -232,6 +241,38 @@ function ProofView() {
           <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-slate2">{app.meta.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What-if situations: ⚡ = instant parameter change in the running scene, 🪄 = in-place rebuild of the scene. */
+function Situations() {
+  const appId = useLab((s) => s.app?.id);
+  const status = useLab((s) => s.status);
+  const { items, loading, error, active } = useSituations();
+  const [all, setAll] = useState(false);
+  useEffect(() => { syncFromMeta(); }, [appId]);
+  const busy = status === "mutating" || status === "generating" || status === "repairing";
+  const shown = all ? items : items.slice(0, 6);
+  return (
+    <div className="border-t border-line/60 px-3 pt-2" data-testid="situations">
+      <div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-widest text-slate2">
+        Situations
+        <span className="normal-case tracking-normal text-slate2/60"><Zap className="inline size-2.5 text-amber" /> instant · <Wand2 className="inline size-2.5 text-violet" /> rebuilds scene</span>
+        <button onClick={() => void moreSituations()} disabled={loading} className="ml-auto flex items-center gap-1 rounded-full border border-line px-2 py-0.5 normal-case tracking-normal text-cyan hover:border-cyan disabled:opacity-50" data-testid="more-situations">
+          {loading ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}More situations
+        </button>
+      </div>
+      <div className="flex max-h-28 flex-wrap gap-1.5 overflow-auto pb-1">
+        {shown.map((s, i) => (
+          <button key={i} disabled={busy} onClick={() => void applySituation(s)} title={s.effect + (s.params ? `\n→ sets ${Object.entries(s.params).map(([k, v]) => `${k} = ${v}`).join(", ")}` : "\n→ rebuilds the running scene in place")}
+            className={`rounded-full border px-2.5 py-1 text-left text-[11px] transition disabled:opacity-50 ${active === s.title ? "border-cyan bg-cyan/10 text-ink" : "border-line bg-panel/60 text-slate2 hover:border-violet hover:text-ink"}`}>
+            {s.params ? <Zap className="mr-1 inline size-3 text-amber" /> : <Wand2 className="mr-1 inline size-3 text-violet" />}{s.title}
+          </button>
+        ))}
+        {items.length > 6 && <button onClick={() => setAll((x) => !x)} className="px-1 text-[11px] text-cyan">{all ? "less" : `+${items.length - 6} more`}</button>}
+      </div>
+      {error && <div className="pb-1 text-[11px] text-amber">{error}</div>}
     </div>
   );
 }

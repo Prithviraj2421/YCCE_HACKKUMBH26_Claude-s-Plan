@@ -15,24 +15,51 @@ let generatedLang = "en";
 
 // ---------------------------------------------------------------- audio (Gemini TTS) with cache + prefetch
 const audioCache = new Map<string, Promise<string | null>>();
+// Circuit breaker: free-tier Gemini TTS allows only a few requests per minute. Once it says
+// "rate limited / unavailable", go straight to the browser voice until the cooldown ends instead of
+// making every line wait for a request that is going to fail.
+let ttsDownUntil = 0;
+const ttsDown = () => Date.now() < ttsDownUntil;
 function ttsUrl(text: string, lang: string): Promise<string | null> {
   const key = `${lang}|${text}`;
   let p = audioCache.get(key);
   if (!p) {
-    p = fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang }), signal: AbortSignal.timeout(20000) })
-      .then((r) => (r.ok ? r.blob() : null))
+    if (ttsDown()) return Promise.resolve(null);
+    p = fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang }), signal: AbortSignal.timeout(15000) })
+      .then(async (r) => {
+        if (r.ok) return r.blob();
+        const j = await r.json().catch(() => ({}));
+        ttsDownUntil = Date.now() + Math.min(600, Math.max(20, Number(j.retryAfter) || 60)) * 1000;
+        return null;
+      })
       .then((b) => (b && b.size > 1000 ? URL.createObjectURL(b) : null))
-      .catch(() => null);
+      .catch(() => null)
+      .then((url) => { if (!url) audioCache.delete(key); return url; }); // don't cache failures: retry after cooldown
     audioCache.set(key, p);
     if (audioCache.size > 80) audioCache.delete(audioCache.keys().next().value!);
   }
   return p;
 }
 const clean = (t: string) => t.replace(/\$[^$]*\$/g, "").replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim();
+/** Prefetch the next few lines ONE AT A TIME (firing them all at once trips the TTS rate limit). */
 export function prefetchSpeech(texts: string[]) {
   if (!S().voiceOn) return;
   const lang = S().lang;
-  texts.filter(Boolean).forEach((t, i) => setTimeout(() => void ttsUrl(clean(t), lang), i * 250));
+  void texts.filter(Boolean).slice(0, 3).reduce<Promise<unknown>>((chain, t) => chain.then(() => (ttsDown() ? null : ttsUrl(clean(t), lang))), Promise.resolve());
+}
+
+// Browser voices load asynchronously (Chrome returns [] at first) — wait briefly instead of going silent.
+let voicesReady: Promise<void> | null = null;
+const warnedNoVoice = new Set<string>();
+function loadVoices() {
+  if (typeof speechSynthesis === "undefined") return Promise.resolve();
+  if (speechSynthesis.getVoices().length) return Promise.resolve();
+  voicesReady ??= new Promise<void>((resolve) => {
+    const done = () => resolve();
+    speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    setTimeout(done, 1500);
+  });
+  return voicesReady;
 }
 
 /** Character index reached at playback fraction f, weighting words by length (≈ syllables). */
@@ -54,9 +81,14 @@ const setSpoken = (n: number) => S().set({ narration: { ...S().narration, spoken
 const FEMALE = /female|swara|aarohi|tanishaa|pallavi|shruti|dhwani|sapna|sobhana|gul|neerja|heera|kalpana|vani|aria|jenny|sonia|libby|samantha|zira|google uk english female|google हिन्दी/i;
 function browserVoice(bcp47: string): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === "undefined") return null;
+  const all = speechSynthesis.getVoices();
+  const pick = (lang: string) => {
+    const voices = all.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
+    return voices.find((v) => FEMALE.test(v.name) && /natural|online/i.test(v.name)) ?? voices.find((v) => /natural|online/i.test(v.name)) ?? voices.find((v) => FEMALE.test(v.name)) ?? voices[0] ?? null;
+  };
   const lang = bcp47.slice(0, 2).toLowerCase();
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
-  return voices.find((v) => FEMALE.test(v.name) && /natural|online/i.test(v.name)) ?? voices.find((v) => FEMALE.test(v.name)) ?? voices[0] ?? null;
+  // Marathi (and other Devanagari text) reads acceptably with a Hindi voice when no native voice is installed
+  return pick(lang) ?? (lang === "mr" ? pick("hi") : null);
 }
 
 /** Speak a line in the current language. Resolves when finished or cancelled. */
@@ -65,7 +97,8 @@ export function speak(text: string, token: number): Promise<void> {
   return new Promise((resolve) => {
     if (!line || token !== runToken) return resolve();
     let done = false;
-    const finish = () => { if (!done) { done = true; resolve(); } };
+    speechStarted();
+    const finish = () => { if (!done) { done = true; speechEnded(); resolve(); } };
     cancelHooks.push(finish);
     const readMs = Math.max(2200, (line.split(/\s+/).length / 2.4) * 1000);
     const paced = () => {
@@ -76,21 +109,34 @@ export function speak(text: string, token: number): Promise<void> {
     };
     if (!S().voiceOn) return paced();
     const L = langInfo(S().lang);
-    const viaBrowser = () => {
+    let fellBack = false;
+    const viaBrowser = async () => {
+      if (fellBack || done) return;
+      fellBack = true;
+      await loadVoices();
+      if (done || token !== runToken) return finish();
       const synth = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
       const v = browserVoice(L.bcp47);
-      if (!synth || (!v && L.code !== "en")) return paced();
+      if (!synth || (!v && L.code !== "en")) {
+        if (!warnedNoVoice.has(L.code)) { warnedNoVoice.add(L.code); S().log("error", `No ${L.name} voice installed in this browser — showing text only (Edge has natural Indian-language voices)`); }
+        return paced();
+      }
       const u = new SpeechSynthesisUtterance(line);
-      if (v) u.voice = v;
-      u.lang = L.bcp47; u.rate = 0.98; u.pitch = 1.05;
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = L.bcp47;
+      u.rate = 0.98; u.pitch = 1.05;
       u.onboundary = (e) => setSpoken(e.charIndex + (e.charLength || 0));
-      u.onend = () => { setSpoken(line.length); finish(); };
-      u.onerror = () => finish();
-      cancelHooks.push(() => synth.cancel());
-      setTimeout(finish, readMs * 2.5 + 4000);
+      // Chrome's online voices stop mid-sentence after ~15 s unless nudged
+      const keepAlive = setInterval(() => { if (synth.speaking && !synth.paused) { synth.pause(); synth.resume(); } }, 10000);
+      const end = () => { clearInterval(keepAlive); finish(); };
+      u.onend = () => { setSpoken(line.length); end(); };
+      u.onerror = () => end();
+      cancelHooks.push(() => { clearInterval(keepAlive); synth.cancel(); });
+      setTimeout(end, readMs * 2.5 + 4000);
       synth.cancel(); synth.speak(u);
     };
-    Promise.race([ttsUrl(line, L.code), new Promise<null>((r) => setTimeout(() => r(null), 9000))]).then((url) => {
+    // If TTS is known to be rate-limited, don't wait for it at all; otherwise give it a few seconds.
+    const wait = ttsDown() ? 0 : 6000;
+    Promise.race([ttsUrl(line, L.code), new Promise<null>((r) => setTimeout(() => r(null), wait))]).then((url) => {
       if (done || token !== runToken) return finish();
       if (!url) return viaBrowser();
       const audio = new Audio(url);
@@ -106,6 +152,7 @@ export function speak(text: string, token: number): Promise<void> {
 
 export function stopNarration() {
   runToken++;
+  liveQueue = [];
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   cancelHooks.splice(0).forEach((f) => f());
   if (S().narration.currentParam) void emphasize(null);
@@ -191,4 +238,64 @@ export function readAloud(text: string, onDone?: () => void) {
   const token = ++runToken;
   void speak(text, token).then(() => onDone?.());
   return () => { stopNarration(); onDone?.(); };
+}
+
+// ---------------------------------------------------------------- live commentary (lab.say from the running simulation)
+// While ANY line is spoken the sandbox gets narrating=true, so step-by-step processes (sorting, traversal…)
+// hold their next step and the screen matches the words.
+let activeSpeech = 0;
+const setSandboxNarrating = (on: boolean) => { void runtimeHost.get()?.send("narrating", { on }).catch(() => {}); };
+function speechStarted() { if (++activeSpeech === 1) setSandboxNarrating(true); }
+function speechEnded() { activeSpeech = Math.max(0, activeSpeech - 1); if (activeSpeech === 0) setSandboxNarrating(false); }
+
+const LIVE_MAX = 14; // per app revision: explain the first pass in detail, then only milestones
+let liveQueue: string[] = [];
+let liveBusy = false;
+let liveCount = 0;
+let liveKey = "";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function inLearnerLanguage(text: string) {
+  const lang = S().lang;
+  if (lang === "en") return text;
+  try {
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texts: [text], lang }), signal: AbortSignal.timeout(5000) });
+    const j = r.ok ? await r.json() : null;
+    return typeof j?.texts?.[0] === "string" ? j.texts[0] : text;
+  } catch { return text; }
+}
+
+/** Called for every lab.say(text) from the sandbox. Keeps only the newest lines so speech stays in sync. */
+export function liveNarrate(text: string) {
+  const app = S().app;
+  const t = text.trim();
+  if (!app || !t) return;
+  const key = `${app.id}:${app.revision}`;
+  if (key !== liveKey) { liveKey = key; liveCount = 0; liveQueue = []; }
+  if (liveCount >= LIVE_MAX) return;
+  liveCount++;
+  liveQueue.push(t);
+  if (liveQueue.length > 2) liveQueue.splice(0, liveQueue.length - 2);
+  void pumpLive();
+}
+
+async function pumpLive() {
+  if (liveBusy) return;
+  liveBusy = true;
+  try {
+    while (liveQueue.length) {
+      // let the intro / parameter walkthrough / a Professor reading finish first
+      while (narrationActive() || activeSpeech > 0) await sleep(250);
+      const raw = liveQueue.shift();
+      if (!raw) break;
+      const line = await inLearnerLanguage(raw);
+      const token = ++runToken;
+      S().set({ narration: { phase: "live", text: line, currentParam: null, spokenChar: 0, title: S().narration.title } });
+      await speak(line, token);
+      if (token !== runToken) break;
+    }
+  } finally {
+    liveBusy = false;
+    if (S().narration.phase === "live") S().set({ narration: { ...S().narration, phase: "done", text: "" } });
+  }
 }

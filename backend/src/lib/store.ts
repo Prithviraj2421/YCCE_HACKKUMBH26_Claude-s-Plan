@@ -11,7 +11,7 @@ export interface Timings { submit?: number; firstToken?: number; metaReady?: num
 export interface Proof { id: string; label: string; ok: boolean | null; detail?: string; kind: "invariant" | "check" | "verify" | "numeric"; simulated?: number; reference?: number; relError?: number; source: string }
 export interface ScientistTrial { value: number; measurements: Record<string, number>; t: number; settled?: boolean; stale?: string[]; simElapsed?: number }
 export interface ScientistRun { status: "idle" | "planning" | "running" | "concluding" | "done" | "stopped" | "error"; plan?: any; trials: ScientistTrial[]; conclusion?: string; log: string[]; error?: string }
-export interface Narration { phase: "off" | "intro" | "params" | "done"; text: string; currentParam: string | null; spokenChar: number; title?: string; pending?: boolean }
+export interface Narration { phase: "off" | "intro" | "params" | "live" | "done"; text: string; currentParam: string | null; spokenChar: number; title?: string; pending?: boolean }
 const pref = (k: string, d: string) => { try { return (typeof localStorage !== "undefined" && localStorage.getItem(k)) || d; } catch { return d; } };
 /** Apply saved voice/theme preferences on the client after hydration. */
 export function savedPreferences() {

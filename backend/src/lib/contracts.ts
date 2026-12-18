@@ -88,7 +88,8 @@ export type TelemetryType =
   | "heartbeat"
   | "module-mounted"
   | "log"
-  | "asset-request";
+  | "asset-request"
+  | "narrate";
 
 export interface Telemetry {
   __lab: 1;
@@ -113,6 +114,7 @@ export interface Telemetry {
 // ---------- Commands (host → sandbox) ----------
 export const COMMANDS = [
   "mount",
+  "narrating",
   "set-param",
   "play",
   "pause",

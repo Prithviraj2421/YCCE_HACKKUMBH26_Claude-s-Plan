@@ -525,7 +525,11 @@ async function asset(id, opts = {}) {
   const res = await requestAsset(id);
   let obj;
   if (res.format === "glb" || res.format === "gltf") {
-    const gltf = await new Promise((ok, bad) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(res.data, "", ok, bad));
+    // GLTFLoader's default ImageBitmapLoader uses fetch(blob:…), which the sandbox CSP (connect-src 'none')
+    // blocks → untextured white models. Load embedded textures through <img> instead (img-src blob: is allowed).
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: "nl_img_textures" }; });
+    const gltf = await new Promise((ok, bad) => loader.parse(res.data, "", ok, bad));
     obj = gltf.scene;
     obj.userData.animations = gltf.animations;
   } else if (res.format === "obj") {
@@ -539,6 +543,17 @@ async function asset(id, opts = {}) {
     const tex = new THREE.Texture(bmp); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
     obj = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 }));
     obj.name = String(id);
+  } else if (res.format === "image") {
+    // 2D illustration (e.g. Servier Medical Art): a picture panel in 3D scenes; 2D apps can draw
+    // obj.userData.image with ctx.drawImage(img, x, y, w, h).
+    const bmp = await createImageBitmap(new Blob([res.data]), { imageOrientation: "flipY" });
+    const tex = new THREE.Texture(bmp); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    const aspect = bmp.width / Math.max(1, bmp.height);
+    obj = new THREE.Mesh(new THREE.PlaneGeometry(aspect >= 1 ? 1 : aspect, aspect >= 1 ? 1 / aspect : 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
+    obj.name = String(id);
+    obj.userData.image = await createImageBitmap(new Blob([res.data]));
+    obj.userData.aspect = aspect;
+    if (opts.billboard !== false) obj.onBeforeRender = (_r, _s, cam) => obj.quaternion.copy(cam.quaternion); // always faces the viewer
   } else if (res.format === "pdb") {
     obj = molecule(typeof res.data === "string" ? res.data : new TextDecoder().decode(res.data), opts);
   } else if (res.format === "points") {
@@ -549,7 +564,7 @@ async function asset(id, opts = {}) {
     obj = p.points;
     obj.userData.particles = p;
   } else throw new Error(`unsupported asset format ${res.format}`);
-  if ((opts.material || opts.color) && res.format !== "points" && res.format !== "pdb") {
+  if ((opts.material || opts.color) && res.format !== "points" && res.format !== "pdb" && res.format !== "image") {
     const override = opts.material ? asMat(opts.material) : null;
     obj.traverse((o) => { if (o.isMesh) { o.material = override ?? o.material.clone(); if (opts.color) o.material.color?.set(opts.color); } });
   }
@@ -569,6 +584,11 @@ async function resolveAsset(id, opts = {}) {
   }
   try { return await asset(key, opts); }
   catch (e) {
+    // Library model missing / failed → the generated procedural build ("the normal one").
+    if (typeof opts.fallback === "function") {
+      emit("log", { payload: `asset "${key}" unavailable (${e.message}) → procedural fallback` });
+      try { const o = await opts.fallback(); if (o?.isObject3D) { o.userData.fallbackFor = key; return o; } } catch (fe) { emit("log", { payload: `fallback for "${key}" failed: ${fe.message}` }); }
+    }
     const alt = matchSpecimen(key);
     emit("log", { payload: `asset "${key}" unavailable (${e.message})${alt ? ` → specimen:${alt}` : " → placeholder"}` });
     return alt ? specimen(alt, opts) : placeholder(key, opts);
@@ -607,6 +627,96 @@ function helix({ radius = 1, turns = 10, length = 3, tube = 0.06, segmentsPerTur
   const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, n, tube, 10, false), typeof material === "string" ? mat(material) : material);
   mesh.userData.curve = curve;
   return mesh;
+}
+/**
+ * A real wound COIL / solenoid / inductor / electromagnet winding: visible copper wire turns on an
+ * optional bobbin (former with end flanges) plus two lead wires. Centred at the origin along `axis`.
+ * Physics may use hundreds of turns; at most `maxVisualTurns` are drawn (packed densely) so it reads
+ * as a coil, not a cylinder. coil.rebuild({turns, radius, length}) when a parameter changes;
+ * coil.setCurrent(I, Imax) makes the wire glow with current.
+ */
+function coil({ radius = 0.6, length = 2, turns = 20, wire, material = "copper", former = true, leads = true, axis = "x", maxVisualTurns = 60, layers = 1 } = {}) {
+  const g = new THREE.Group();
+  const wireMat = typeof material === "string" ? mat(material) : material;
+  const build = (o) => {
+    for (const c of [...g.children]) { g.remove(c); c.traverse((o) => o.geometry?.dispose?.()); }
+    const R = o.radius, L = o.length;
+    const n = Math.max(3, Math.min(o.maxVisualTurns, Math.round(o.turns)));
+    const w = o.wire ?? Math.min(R * 0.09, (L / n) * 0.42); // wire thick enough to see, turns don't overlap
+    const inner = new THREE.Group();
+    for (let k = 0; k < o.layers; k++) {
+      const r = R + w * (1 + 2 * k);
+      const pts = [], seg = n * 32;
+      for (let i = 0; i <= seg; i++) { const f = i / seg, a = f * n * Math.PI * 2; pts.push(new THREE.Vector3((f - 0.5) * L, Math.cos(a) * r, Math.sin(a) * r)); }
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, w, 8, false), wireMat);
+      m.name = k ? `winding layer ${k + 1}` : "winding"; m.castShadow = true; m.userData.curve = m.geometry.parameters.path;
+      inner.add(m);
+    }
+    if (o.former) {
+      const tubeR = R - w * 0.2, flangeR = R + w * (2 * o.layers + 1.5);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(tubeR, tubeR, L * 1.04, 40, 1, true), mat("plastic", { color: "#2b3442", side: THREE.DoubleSide }));
+      core.rotation.z = Math.PI / 2; core.name = "former";
+      inner.add(core);
+      for (const s of [-1, 1]) {
+        const fl = new THREE.Mesh(new THREE.CylinderGeometry(flangeR, flangeR, w * 1.6, 40), mat("plastic", { color: "#2b3442" }));
+        fl.rotation.z = Math.PI / 2; fl.position.x = s * (L / 2 + w * 1.6); fl.name = "flange";
+        inner.add(fl);
+      }
+    }
+    if (o.leads) {
+      const rOut = R + w * (2 * o.layers - 1);
+      for (const s of [-1, 1]) {
+        const a = s < 0 ? 0 : n * Math.PI * 2;
+        const start = new THREE.Vector3(s * L / 2, Math.cos(a) * rOut, Math.sin(a) * rOut);
+        const pts = [start, start.clone().add(new THREE.Vector3(s * 0.15, R * 0.6, 0)), start.clone().add(new THREE.Vector3(s * 0.35, R * 1.4, 0))];
+        const lead = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, w, 8, false), wireMat);
+        lead.name = s < 0 ? "lead A" : "lead B";
+        inner.add(lead);
+      }
+    }
+    if (o.axis === "y") inner.rotation.z = Math.PI / 2; else if (o.axis === "z") inner.rotation.y = -Math.PI / 2;
+    g.add(inner);
+    g.userData.visualTurns = n;
+  };
+  let opts = { radius, length, turns, wire, former, leads, axis, maxVisualTurns, layers };
+  build(opts);
+  g.rebuild = (o = {}) => { opts = { ...opts, ...o }; build(opts); return g; };
+  g.setCurrent = (I = 0, Imax = 1) => { const f = Math.min(1, Math.abs(I) / (Imax || 1)); wireMat.emissive?.set("#ff7a1a"); wireMat.emissiveIntensity = 0.9 * f; return g; };
+  g.userData.kind = "coil";
+  return g;
+}
+/**
+ * A coil spring stretched exactly between two world points, in ANY direction (vertical, horizontal,
+ * slanted). The coil is built once along +Y from 0→1 and then aligned/stretched by .set(from, to), so
+ * the coil radius and wire thickness stay constant while only the length changes — call .set every
+ * frame with (anchor, attachment point). Turns compress/expand like a real spring. Optional end hooks.
+ */
+function spring(from = [0, 2, 0], to = [0, 0, 0], { radius = 0.25, turns = 12, tube = 0.035, material = "steel", hooks = true } = {}) {
+  const g = new THREE.Group();
+  const m = typeof material === "string" ? mat(material) : material;
+  const n = Math.max(48, Math.round(turns * 40)), lead = 0.06; // straight lead-in/out (fraction of length)
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, a = f * turns * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * radius, lead + f * (1 - 2 * lead), Math.sin(a) * radius));
+  }
+  if (hooks) { pts.unshift(new THREE.Vector3(0, 0, 0), new THREE.Vector3(radius, lead * 0.5, 0)); pts.push(new THREE.Vector3(radius * Math.cos(turns * Math.PI * 2), 1 - lead * 0.5, radius * Math.sin(turns * Math.PI * 2)), new THREE.Vector3(0, 1, 0)); }
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n + 8, tube, 8, false), m);
+  coil.castShadow = true;
+  g.add(coil);
+  const up = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+  g.set = (f, t) => {
+    A.copy(v3(f)); B.copy(v3(t)); D.subVectors(B, A);
+    const L = D.length();
+    g.visible = L > 1e-6 && Number.isFinite(L);
+    if (!g.visible) return g;
+    g.position.copy(A);
+    g.quaternion.setFromUnitVectors(up, D.divideScalar(L));
+    coil.scale.set(1, L, 1); // stretch along the spring axis only
+    return g;
+  };
+  g.userData.kind = "spring";
+  return g.set(from, to);
 }
 function tube(points, radius = 0.05, material = "copper", closed = false) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => v3(p)), closed);
@@ -928,7 +1038,7 @@ function emphasize(id, on = true) {
 }
 function makeLab(mod) {
   return {
-    THREE, math, v3, mat, helix, tube, arrow, line, trail, gear, surface, label,
+    THREE, math, v3, mat, helix, coil, spring, tube, arrow, line, trail, gear, surface, label,
     lathe, extrude, roundedBox, capsule, cylinder, sphere, torus, vectorField, streamlines, part,
     asset: (id, o) => resolveAsset(id, o),
     specimen: (name, o) => specimen(name, o),
@@ -940,6 +1050,10 @@ function makeLab(mod) {
     canvas2d: (o) => canvas2d(o),
     svg: () => svgLayer(),
     p: (id) => K.params[id],
+    /** Spoken live commentary of what is happening NOW (host voices it; rate-limited there). */
+    say: (text) => { if (text != null && String(text).trim()) emit("narrate", { payload: { text: String(text).slice(0, 300) } }); },
+    /** true while the narrator is speaking: step-by-step processes hold so the screen matches the words. */
+    get narrating() { return !!K.narrating; },
     get params() { return { ...K.params }; },
     param: (spec) => { registerParam(spec, mod.id); return K.params[spec.id]; },
     setParam: (id, v) => setParam(id, v, "runtime"),
@@ -1085,6 +1199,7 @@ async function onCommand(c) {
     switch (c.cmd) {
       case "mount": await mount(a); return ack(true);
       case "set-param": return ack(true, { value: setParam(a.id, a.value, a.origin ?? "host", c.cmdId) });
+      case "narrating": K.narrating = !!a.on; return ack(true);
       case "play": K.playing = true; return ack(true);
       case "pause": K.playing = false; return ack(true);
       case "speed": K.speed = Math.min(8, Math.max(0.05, Number(a.speed) || 1)); return ack(true, { speed: K.speed });

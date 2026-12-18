@@ -1,0 +1,491 @@
+[
+ {
+  "id": "heartModel",
+  "nih3d": "3DPX-022787",
+  "name": "Human heart (classroom model)",
+  "description": "whole human heart with great vessels — the main model for heart / cardiac cycle / circulation lessons (pulse it, add blood-flow particles on top)",
+  "tags": [
+   "anatomy",
+   "organ",
+   "heart",
+   "biology"
+  ]
+ },
+ {
+  "id": "heartAtlas",
+  "nih3d": "3DPX-021000",
+  "name": "Human heart (reference atlas)",
+  "description": "anatomically exact male heart from the Human Reference Atlas with NAMED internal structures (chambers, valves) — heart anatomy, labelling, highlight a chamber",
+  "tags": [
+   "anatomy",
+   "organ",
+   "heart",
+   "biology"
+  ]
+ },
+ {
+  "id": "brainModel",
+  "nih3d": "3DPX-021161",
+  "name": "Human brain (detailed)",
+  "description": "detailed human brain — brain regions, neurology, nervous system",
+  "tags": [
+   "anatomy",
+   "organ",
+   "brain",
+   "biology"
+  ]
+ },
+ {
+  "id": "brainAtlas",
+  "nih3d": "3DPX-020960",
+  "name": "Human brain (Allen atlas)",
+  "description": "human brain reference from the Allen brain atlas with named regions — brain region labelling",
+  "tags": [
+   "anatomy",
+   "organ",
+   "brain",
+   "biology"
+  ]
+ },
+ {
+  "id": "lungsModel",
+  "nih3d": "3DPX-020974",
+  "name": "Human lungs (reference atlas)",
+  "description": "human lungs with lobes — breathing, gas exchange, respiratory system",
+  "tags": [
+   "anatomy",
+   "organ",
+   "lungs",
+   "biology"
+  ]
+ },
+ {
+  "id": "bronchiModel",
+  "nih3d": "3DPX-021010",
+  "name": "Main bronchi",
+  "description": "trachea splitting into the main bronchi — airways, breathing",
+  "tags": [
+   "anatomy",
+   "lungs",
+   "airway",
+   "biology"
+  ]
+ },
+ {
+  "id": "tracheaModel",
+  "nih3d": "3DPX-020991",
+  "name": "Trachea",
+  "description": "trachea (windpipe) with cartilage rings — airway, breathing",
+  "tags": [
+   "anatomy",
+   "airway",
+   "biology"
+  ]
+ },
+ {
+  "id": "larynxModel",
+  "nih3d": "3DPX-021006",
+  "name": "Larynx",
+  "description": "larynx (voice box) — speech, voice, airway",
+  "tags": [
+   "anatomy",
+   "airway",
+   "sound",
+   "biology"
+  ]
+ },
+ {
+  "id": "kidneyModel",
+  "nih3d": "3DPX-021001",
+  "name": "Kidney (reference atlas)",
+  "description": "human kidney with internal named structures (cortex, medulla, renal pelvis) — excretion, filtration",
+  "tags": [
+   "anatomy",
+   "organ",
+   "kidney",
+   "biology"
+  ]
+ },
+ {
+  "id": "bladderModel",
+  "nih3d": "3DPX-020995",
+  "name": "Urinary bladder",
+  "description": "urinary bladder — excretory system",
+  "tags": [
+   "anatomy",
+   "organ",
+   "excretion",
+   "biology"
+  ]
+ },
+ {
+  "id": "liverModel",
+  "nih3d": "3DPX-021007",
+  "name": "Liver (reference atlas)",
+  "description": "human liver — digestion, metabolism, detoxification",
+  "tags": [
+   "anatomy",
+   "organ",
+   "liver",
+   "digestion",
+   "biology"
+  ]
+ },
+ {
+  "id": "pancreasModel",
+  "nih3d": "3DPX-020983",
+  "name": "Pancreas",
+  "description": "pancreas — insulin, blood sugar, digestion enzymes",
+  "tags": [
+   "anatomy",
+   "organ",
+   "digestion",
+   "hormone",
+   "biology"
+  ]
+ },
+ {
+  "id": "spleenModel",
+  "nih3d": "3DPX-020989",
+  "name": "Spleen",
+  "description": "spleen — immune system, blood filtering",
+  "tags": [
+   "anatomy",
+   "organ",
+   "immune",
+   "biology"
+  ]
+ },
+ {
+  "id": "smallIntestine",
+  "nih3d": "3DPX-020987",
+  "name": "Small intestine",
+  "description": "small intestine — digestion and absorption",
+  "tags": [
+   "anatomy",
+   "organ",
+   "digestion",
+   "biology"
+  ]
+ },
+ {
+  "id": "largeIntestine",
+  "nih3d": "3DPX-021005",
+  "name": "Large intestine",
+  "description": "large intestine (colon) — digestion, water absorption",
+  "tags": [
+   "anatomy",
+   "organ",
+   "digestion",
+   "biology"
+  ]
+ },
+ {
+  "id": "eyeModel",
+  "nih3d": "3DPX-020998",
+  "name": "Eye (reference atlas)",
+  "description": "human eyeball with named parts (cornea, lens, retina…) — vision, optics of the eye",
+  "tags": [
+   "anatomy",
+   "organ",
+   "eye",
+   "optics",
+   "biology"
+  ]
+ },
+ {
+  "id": "kneeJoint",
+  "nih3d": "3DPX-021003",
+  "name": "Knee joint",
+  "description": "knee joint (femur, tibia, patella, ligaments) — joints, levers, biomechanics",
+  "tags": [
+   "anatomy",
+   "joint",
+   "bone",
+   "biomechanics",
+   "biology"
+  ]
+ },
+ {
+  "id": "pelvisModel",
+  "nih3d": "3DPX-020984",
+  "name": "Pelvis",
+  "description": "pelvis bones — skeleton, posture",
+  "tags": [
+   "anatomy",
+   "bone",
+   "biology"
+  ]
+ },
+ {
+  "id": "spinalCord",
+  "nih3d": "3DPX-020988",
+  "name": "Spinal cord",
+  "description": "spinal cord — nervous system, reflex arc",
+  "tags": [
+   "anatomy",
+   "nervous system",
+   "biology"
+  ]
+ },
+ {
+  "id": "bloodVessels",
+  "nih3d": "3DPX-020997",
+  "name": "Blood vasculature",
+  "description": "major arteries and veins of the body — circulation, blood flow paths",
+  "tags": [
+   "anatomy",
+   "blood",
+   "circulation",
+   "biology"
+  ]
+ },
+ {
+  "id": "lymphNode",
+  "nih3d": "3DPX-021009",
+  "name": "Lymph node",
+  "description": "lymph node — immune system, lymphatic system",
+  "tags": [
+   "anatomy",
+   "immune",
+   "biology"
+  ]
+ },
+ {
+  "id": "thymusModel",
+  "nih3d": "3DPX-020990",
+  "name": "Thymus",
+  "description": "thymus — immune system, T cells",
+  "tags": [
+   "anatomy",
+   "immune",
+   "biology"
+  ]
+ },
+ {
+  "id": "uterusModel",
+  "nih3d": "3DPX-020996",
+  "name": "Uterus",
+  "description": "uterus — human reproduction",
+  "tags": [
+   "anatomy",
+   "reproduction",
+   "biology"
+  ]
+ },
+ {
+  "id": "placentaModel",
+  "nih3d": "3DPX-020985",
+  "name": "Placenta",
+  "description": "placenta — pregnancy, nutrient exchange",
+  "tags": [
+   "anatomy",
+   "reproduction",
+   "biology"
+  ]
+ },
+ {
+  "id": "skullModel",
+  "nih3d": "3DPX-016801",
+  "name": "Human skull (scan)",
+  "description": "human skull — bones, jaw lever, anatomy",
+  "tags": [
+   "anatomy",
+   "bone",
+   "skull",
+   "biology"
+  ]
+ },
+ {
+  "id": "neuronModel",
+  "nih3d": "3DPX-000142",
+  "name": "Neuron (EyeWire reconstruction)",
+  "description": "real reconstructed neuron with branching dendrites and axon — nerve impulse, action potential (add moving signal particles)",
+  "tags": [
+   "cell",
+   "neuron",
+   "nervous system",
+   "biology"
+  ]
+ },
+ {
+  "id": "neuronSurface",
+  "nih3d": "3DPX-011792",
+  "name": "Neuron (surface model)",
+  "description": "surface-rendered neuron — neuron structure",
+  "tags": [
+   "cell",
+   "neuron",
+   "biology"
+  ]
+ },
+ {
+  "id": "heartDiagram",
+  "kind": "image",
+  "query": "heart",
+  "name": "Heart illustration",
+  "description": "2D medical illustration of the heart — labelled diagram panel next to the simulation",
+  "tags": [
+   "illustration",
+   "heart",
+   "biology"
+  ],
+  "servier": "heart"
+ },
+ {
+  "id": "neuronDiagram",
+  "kind": "image",
+  "query": "neuron",
+  "name": "Neuron illustration",
+  "description": "2D illustration of a neuron — diagram panel for nerve impulse lessons",
+  "tags": [
+   "illustration",
+   "neuron",
+   "biology"
+  ],
+  "servier": "neuron"
+ },
+ {
+  "id": "nephronDiagram",
+  "kind": "image",
+  "query": "nephron",
+  "name": "Nephron illustration",
+  "description": "2D illustration of a nephron — kidney filtration diagram",
+  "tags": [
+   "illustration",
+   "kidney",
+   "biology"
+  ],
+  "servier": "nephron"
+ },
+ {
+  "id": "lungDiagram",
+  "kind": "image",
+  "query": "lung",
+  "name": "Lungs illustration",
+  "description": "2D illustration of the lungs / alveoli — gas exchange diagram",
+  "tags": [
+   "illustration",
+   "lungs",
+   "biology"
+  ],
+  "servier": "lungs"
+ },
+ {
+  "id": "alveolusDiagram",
+  "kind": "image",
+  "query": "alveolus",
+  "name": "Airways illustration",
+  "description": "2D illustration of the lung airways (bronchi → bronchioles) — breathing / gas exchange diagram",
+  "tags": [
+   "illustration",
+   "lungs",
+   "biology"
+  ],
+  "servier": "intrapulmonary-airways-lungs"
+ },
+ {
+  "id": "cellDiagram",
+  "kind": "image",
+  "query": "cell",
+  "name": "Cell illustration",
+  "description": "2D illustration of a cell — cell structure diagram",
+  "tags": [
+   "illustration",
+   "cell",
+   "biology"
+  ],
+  "servier": "cell"
+ },
+ {
+  "id": "mitochondrionDiagram",
+  "kind": "image",
+  "query": "mitochondria",
+  "name": "Mitochondrion illustration",
+  "description": "2D illustration of a mitochondrion — respiration diagram",
+  "tags": [
+   "illustration",
+   "cell",
+   "biology"
+  ],
+  "servier": "mitochondria"
+ },
+ {
+  "id": "dnaDiagram",
+  "kind": "image",
+  "query": "DNA",
+  "name": "DNA illustration",
+  "description": "2D illustration of DNA — genetics diagram",
+  "tags": [
+   "illustration",
+   "genetics",
+   "biology"
+  ],
+  "servier": "dna"
+ },
+ {
+  "id": "eyeDiagram",
+  "kind": "image",
+  "query": "eye",
+  "name": "Eye structure illustration",
+  "description": "2D illustration of the structure of the eye (cornea, lens, retina) — vision diagram",
+  "tags": [
+   "illustration",
+   "eye",
+   "biology"
+  ],
+  "servier": "eye-structure"
+ },
+ {
+  "id": "bloodVesselDiagram",
+  "kind": "image",
+  "query": "artery",
+  "name": "Blood vessel illustration",
+  "description": "2D illustration of an artery / blood vessel — circulation diagram",
+  "tags": [
+   "illustration",
+   "blood",
+   "biology"
+  ],
+  "servier": "artery-layered-representation"
+ },
+ {
+  "id": "virusDiagram",
+  "kind": "image",
+  "query": "virus",
+  "name": "Virus illustration",
+  "description": "2D illustration of a virus — infection diagram",
+  "tags": [
+   "illustration",
+   "virus",
+   "biology"
+  ],
+  "servier": "sars-cov-2"
+ },
+ {
+  "id": "bacteriaDiagram",
+  "kind": "image",
+  "query": "bacteria",
+  "name": "Bacteria illustration",
+  "description": "2D illustration of bacteria — microbiology diagram",
+  "tags": [
+   "illustration",
+   "microbiology",
+   "biology"
+  ],
+  "servier": "bacterium"
+ },
+ {
+  "id": "heartConductionDiagram",
+  "kind": "image",
+  "servier": "heart-conduction",
+  "query": "heart conduction",
+  "name": "Heart conduction illustration",
+  "description": "2D illustration of the heart electrical conduction system (SA node, AV node, bundle of His) — ECG, heartbeat rhythm",
+  "tags": [
+   "illustration",
+   "heart",
+   "biology"
+  ]
+ }
+]
