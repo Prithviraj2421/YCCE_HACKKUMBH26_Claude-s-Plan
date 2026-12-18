@@ -1,6 +1,7 @@
 import { streamModel } from "@/lib/server/stream";
 import { GENERATION_SYSTEM } from "@/lib/server/prompts";
 import { langInfo } from "@/lib/i18n";
+import { organFor } from "@/lib/organs";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -21,7 +22,9 @@ export async function POST(req: Request) {
   const TWO_D = /\b(circuit|resistor|capacitor|inductor|kirchhoff|ohm'?s?|wheatstone|potentiometer|rc |rlc|lcr|diode|transistor|op-?amp|logic gate|and gate|or gate|nand|nor|xor|flip-?flop|multiplexer|truth table|boolean|karnaugh|k-map|algorithm|sort(ing)?|bubble|quick ?sort|merge ?sort|heap|binary search|linked list|stack|queue|tree|bst|avl|trie|graph|bfs|dfs|dijkstra|shortest path|minimum spanning|kruskal|prim|dynamic programming|\bdp\b|recursion|hash(ing| table)|array|matrix multiplication|big-?o|complexity|automata|dfa|nfa|turing|state machine|ray diagram|free body|vector addition|projectile path|function plot|graph of|fourier|signal|waveform|venn|probability tree|number line|geometry|triangle|circle theorem|coordinate|flowchart|punnett|food web|titration curve)(e?s)?\b/i;
   // organs & anatomy are always 3D models (the eye too — its optics are drawn as rays IN the 3D scene)
   const THREE_D = /\b(eye|eyes|eyeball|retina|cornea|heart|lung|lungs|brain|kidney|liver|stomach|skull|skeleton|bone|organ|anatomy|dissect\w*|cell|neuron|tooth|teeth|ear|nose|muscle)\b/i;
-  if (THREE_D.test(prompt) && mode !== "equation") user += `\n\nDIMENSION: this is anatomy — build it in 3D (lab.scene3d) around the catalog organ model; draw any light rays, flows or signals as 3D lines inside that scene. Do NOT make a 2D diagram.`;
+  const organ = mode !== "equation" ? organFor(prompt) : null;
+  if (organ) user += `\n\nMAIN MODEL (mandatory): const ${organ.id} = await lab.asset('${organ.asset}'); scene.add(${organ.id}); lab.register('${organ.id}', ${organ.id}, {...}) — NO size option, keep it at the origin; it is the subject and fills the view. Show the physiology ON this model (lab.flows / lab.flowThrough, part highlights via lab.part, labels on its named parts). Do NOT build a second version of the organ from spheres, cylinders, tubes or ribbons, and nothing may be larger than it or overlap it. A zoomed detail (e.g. one alveolus, a valve, the retina) is optional: at most 1.2 units, placed at x ≈ 3.2 beside the organ, labelled "zoomed view". Build it in 3D — never a 2D diagram.`;
+  else if (THREE_D.test(prompt) && mode !== "equation") user += `\n\nDIMENSION: this is anatomy — build it in 3D (lab.scene3d) around the catalog organ model; draw any light rays, flows or signals as 3D lines inside that scene. Do NOT make a 2D diagram.`;
   else if (TWO_D.test(prompt) && mode !== "equation") user += `\n\nDIMENSION: this topic is a DIAGRAM by nature — build it in clean 2D (lab.canvas2d or lab.svg), NOT lab.scene3d. Follow the 2D DIAGRAM RULES.`;
   const L = langInfo(lang);
   if (L.code !== "en") user += `\n\nNARRATION LANGUAGE: write META.narration.intro and every META.narration.parameters value in ${L.name} (${L.native}, native script), simple spoken style. Everything else (ids, labels, equations, code) stays in English.`;

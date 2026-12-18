@@ -5,6 +5,7 @@ import { AppMeta, ProfessorAction, ScientistPlan, validateInteractions, type Gen
 import { cancelAll as cancelPointers, setRevision } from "./hands/input";
 import { parseFrames, parseMetaJson, readStream, splitModel } from "./frames";
 import { useLab, GEN_STAGES } from "./store";
+import { organFor } from "./organs";
 import { runtimeHost } from "./runtime/host";
 import "./aitrace";
 import { runVerify } from "./proof";
@@ -766,6 +767,9 @@ export function layoutIssues(rep: any): string[] {
     if (o.id !== subj.id && small > 0 && small / big < 0.04) out.push(`"${o.name}" is tiny next to "${subj.name}" (${small.toFixed(3)} vs ${big.toFixed(2)} units) and will be hard to see or grab`);
   }
   for (const g of rep.geometryChecks ?? []) if (g.ok === false) out.push(`geometry check failed: ${g.label}`);
+  // anatomy prompt without the real organ model in the scene → rebuild around it
+  const want = S().app?.prompt ? organFor(S().app!.prompt) : null;
+  if (want && !objs.some((o) => o.organ)) out.push(`this is an anatomy lesson but the real organ model is missing — load it with const ${want.id} = await lab.asset('${want.asset}') (no size), register it as '${want.id}' at the origin, and REMOVE any organ built from primitives; keep the parameters and measurements`);
   // an organ model must be the biggest, central thing; supporting shapes smaller and beside it
   const vol = (o: any) => o.size[0] * o.size[1] * o.size[2];
   for (const org of objs.filter((o) => o.organ)) {
