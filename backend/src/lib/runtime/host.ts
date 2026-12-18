@@ -7,7 +7,10 @@ import { COMMANDS, type Command, type CommandType, type Telemetry } from "../con
 const TELEMETRY_TYPES = new Set([
   "runtime-ready", "interactive", "state-changed", "object-selected", "measurement-updated", "boundary-reached",
   "invariant", "check", "dom-event", "runtime-error", "snapshot", "ack", "heartbeat", "module-mounted", "log", "asset-request", "narrate",
+  "objects", "interaction", "hover", "layout",
 ]);
+/** High-rate, latest-only commands: never acknowledged, so no promise/timer per frame. */
+const FIRE_AND_FORGET = new Set(["pointer-move", "card-pose"]);
 const MAX_MESSAGE_BYTES = 512 * 1024;
 const rid = () => Math.random().toString(36).slice(2, 10);
 let bundlePromise: Promise<string> | null = null;
@@ -56,7 +59,9 @@ export class RuntimeHost {
     f.setAttribute("title", "Axiom scientific sandbox");
     f.setAttribute("referrerpolicy", "no-referrer");
     f.setAttribute("allow", "");
-    f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#07090F";
+    // same color-scheme on both sides, otherwise Chrome paints an opaque backdrop behind the frame and AR loses the camera
+    f.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#07090F;color-scheme:light";
+    if (this.transparent) f.style.background = "transparent";
     this.container.appendChild(f);
     this.iframe = f;
     const instance = this.instanceId;
@@ -87,6 +92,20 @@ export class RuntimeHost {
       win.postMessage(c, "*", transfer); // opaque-origin sandbox: "*" is the only valid target; the iframe validates source+session
     });
   }
+
+  /** Fire-and-forget for coalesced pointer/pose frames (allowlisted; bounded payload). */
+  post(cmd: CommandType, args?: any) {
+    if (!FIRE_AND_FORGET.has(cmd) || !COMMANDS.includes(cmd)) return false;
+    const win = this.iframe?.contentWindow;
+    if (!win || !this.ready) return false;
+    const c: Command = { __lab: 1, cmd, cmdId: "f-" + rid(), sessionId: this.sessionId, args };
+    win.postMessage(c, "*");
+    return true;
+  }
+
+  /** Transparent sandbox document (printed-card AR overlays the camera preview). */
+  private transparent = false;
+  setTransparent(on: boolean) { this.transparent = on; if (this.iframe) this.iframe.style.background = on ? "transparent" : "#07090F"; }
 
   private onMessage = (e: MessageEvent) => {
     if (!this.iframe || e.source !== this.iframe.contentWindow) return; // only our sandbox window
@@ -124,7 +143,7 @@ export class RuntimeHost {
       if (!r.ok) return reply({ error: `asset "${id}" unavailable (HTTP ${r.status})` });
       const buf = await r.arrayBuffer();
       if (buf.byteLength > MAX_ASSET_BYTES) return reply({ error: `asset "${id}" exceeds size limit` });
-      await reply({ format: entry.format, data: buf, tags: entry.tags, license: entry.license, attribution: entry.attribution }, [buf]);
+      await reply({ format: entry.format, data: buf, tags: entry.tags, license: entry.license, attribution: entry.attribution, flows: entry.flows }, [buf]);
     } catch (e) {
       reply({ error: (e as Error).message });
     }

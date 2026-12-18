@@ -380,7 +380,7 @@
  {
   "id": "heart3d",
   "name": "Human heart (solid)",
-  "description": "SOLID anatomical heart with named chambers, valves and great vessels — use when the heart's SHAPE/PARTS are the lesson (anatomy, labelling, valves). For blood flow / cardiac cycle prefer specimen:heartSchematic",
+  "description": "SOLID anatomical heart with 17 named chambers, valves and great vessels in an educational colour key — the DEFAULT for anything about the heart (anatomy, cardiac cycle, blood flow: use lab.flows(heart) for live circulation).",
   "tags": [
    "anatomy",
    "organ",
@@ -408,12 +408,38 @@
   "license": "CC BY 4.0",
   "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
   "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
-  "bytes": 561284
+  "bytes": 561284,
+  "flows": [
+   {
+    "name": "Deoxygenated blood: body → right heart → lungs",
+    "color": "#3b6fe0",
+    "parts": [
+     "superior vena cava",
+     "right atrium",
+     "tricuspid valve",
+     "right ventricle",
+     "pulmonary valve",
+     "pulmonary trunk"
+    ]
+   },
+   {
+    "name": "Oxygenated blood: lungs → left heart → body",
+    "color": "#ff3b3b",
+    "parts": [
+     "left atrium",
+     "mitral valve",
+     "left ventricle",
+     "aortic valve",
+     "ascending aorta",
+     "arch of aorta"
+    ]
+   }
+  ]
  },
  {
   "id": "brain3d",
   "name": "Human brain (solid)",
-  "description": "SOLID brain with named lobes (frontal/parietal/temporal/occipital/limbic L+R), cerebellum, brainstem, ventricles — use for brain anatomy/functional areas. For neural signals prefer specimen:brainSchematic",
+  "description": "SOLID brain with 21 named lobes (frontal/parietal/temporal/occipital/limbic/insula L+R), cerebellum, brainstem, ventricles in a colour key — the DEFAULT for anything about the brain (anatomy, functional areas, signals: animate parts/labels on it).",
   "tags": [
    "anatomy",
    "organ",
@@ -443,7 +469,7 @@
  {
   "id": "lungs3d",
   "name": "Human lungs (solid)",
-  "description": "lungs: translucent surfaces with lobes, bronchial/vascular trees, pulmonary arteries & veins — use for respiratory anatomy. For airflow / gas exchange prefer specimen:lungsSchematic",
+  "description": "SOLID lungs with 13 named lobes, surfaces, pulmonary arteries & veins in an educational colour key — the DEFAULT for anything about the lungs (anatomy, breathing, gas exchange: use lab.flows(lungs) for blood picking up oxygen).",
   "tags": [
    "anatomy",
    "organ",
@@ -464,7 +490,32 @@
   "license": "CC BY 4.0",
   "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
   "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
-  "bytes": 576024
+  "bytes": 576024,
+  "flows": [
+   {
+    "name": "Right lung: blood picks up oxygen",
+    "color": "#3b6fe0",
+    "colorEnd": "#ff3b3b",
+    "parts": [
+     "right pulmonary artery",
+     "upper lobe of right lung",
+     "middle lobe of right lung",
+     "lower lobe of right lung",
+     "right inferior pulmonary vein"
+    ]
+   },
+   {
+    "name": "Left lung: blood picks up oxygen",
+    "color": "#3b6fe0",
+    "colorEnd": "#ff3b3b",
+    "parts": [
+     "left pulmonary artery",
+     "upper lobe of left lung",
+     "lower lobe of left lung",
+     "left inferior pulmonary vein"
+    ]
+   }
+  ]
  },
  {
   "id": "skull",

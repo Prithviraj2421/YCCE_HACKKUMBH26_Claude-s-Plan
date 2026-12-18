@@ -24,6 +24,14 @@ Next.js (MIT), React (MIT), Vercel AI SDK (Apache-2.0), shadcn/ui (MIT), Base UI
 Excalidraw (MIT), MathLive (MIT), KaTeX (MIT), zustand (MIT), zod (MIT), esbuild (MIT), Tailwind CSS (MIT), glTF-Transform (MIT).
 Full license texts ship inside each package in `node_modules`.
 
+## Hand interaction & AR (host only)
+- MediaPipe Tasks Vision 0.10.35 + Hand Landmarker model (float16 v1) — Apache-2.0, © Google LLC (`public/vendor/mediapipe/`).
+- HoloPinch — MIT, © 2026 Liz (github.com/lizliz404/holopinch): worker inference pattern adapted in `src/lib/hands/hands.worker.ts`.
+- HandCam-Control — MIT, © 2025 Fikri Armia Fahmi (github.com/fikriaf/HandCam-Control): One Euro filter adapted in `src/lib/hands/gestures.ts`.
+- Human Atlas — MIT, © 2026 ashemag (github.com/ashemag/human-atlas): damped explode animation pattern (kernel `dampExplode`).
+- MindAR 1.2.5 — MIT, © 2020 hiukim (github.com/hiukim/mind-ar-js): prebuilt browser files in `public/vendor/mindar/` (LICENSE included; bundles TensorFlow.js, Apache-2.0).
+- One Euro filter algorithm: Casiez, Roussel & Vogel, CHI 2012.
+
 ## Pattern reference (no code copied)
 CopilotKit (MIT) — sandboxed srcdoc iframe pattern for open generative UI.
 

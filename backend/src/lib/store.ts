@@ -17,6 +17,9 @@ const pref = (k: string, d: string) => { try { return (typeof localStorage !== "
 export function savedPreferences() {
   return { voiceOn: pref("nl-voice", "on") === "on", theme: (pref("nl-theme", "dark") === "light" ? "light" : "dark") as "dark" | "light", lang: pref("nl-lang", "en") };
 }
+export interface HandsState { status: "off" | "starting" | "on" | "error"; error: string | null; rate: number; count: number; inferMs?: number }
+export interface LabObject { id: string; name: string; role?: string; parent?: string; isPart?: boolean; visible?: boolean; detached?: boolean; moved?: boolean; parts?: number; flows?: number; flowOn?: boolean }
+export interface ARState { status: "off" | "starting" | "on" | "error"; error: string | null; cards: [boolean, boolean]; binds: Record<number, string | null>; attached: [boolean, boolean] }
 export type Status = "idle" | "generating" | "mounting" | "ready" | "mutating" | "repairing" | "error";
 
 interface LabState {
@@ -52,6 +55,20 @@ interface LabState {
   theme: "dark" | "light";
   lang: string;
   lastRequest: { prompt: string; opts: any } | null;
+  hands: HandsState;
+  handsLast: { phase: string; id: string; ok: boolean; target?: string; kind?: string; reason?: string } | null;
+  hover: Record<string, string | null>;
+  mode: "interact" | "dissect";
+  mouseGrab: boolean;
+  objects: LabObject[];
+  explode: Record<string, number>;
+  undoDepth: number;
+  bindings: { active: any[]; unresolved: any[] };
+  ar: ARState;
+  passthrough: boolean;
+  layout: any;
+  summaries: Record<string, { text: string; loading: boolean }>;
+  inspectPing: number;
   set: (p: Partial<LabState> | ((s: LabState) => Partial<LabState>)) => void;
   log: (kind: XKind, title: string, data?: unknown) => void;
   setStage: (id: string, status: StageStatus, detail?: string) => void;
@@ -96,6 +113,20 @@ export const useLab = create<LabState>((set, get) => ({
   theme: "dark",
   lang: "en",
   lastRequest: null,
+  hands: { status: "off", error: null, rate: 0, count: 0 },
+  handsLast: null,
+  hover: {},
+  mode: "interact",
+  mouseGrab: false,
+  objects: [],
+  explode: {},
+  undoDepth: 0,
+  bindings: { active: [], unresolved: [] },
+  ar: { status: "off", error: null, cards: [false, false], binds: {}, attached: [false, false] },
+  passthrough: false,
+  layout: null,
+  summaries: {},
+  inspectPing: 0,
   set: (p) => set(p as any),
   log: (kind, title, data) => {
     const e: XEvent = { id: ++evId, ts: Date.now(), kind, title, data };

@@ -5,6 +5,8 @@ import { AppMeta } from "./contracts";
 import { useLab, GEN_STAGES } from "./store";
 import { runtimeHost } from "./runtime/host";
 import * as orch from "./orchestrator";
+import * as input from "./hands/input";
+import { GestureEngine } from "./hands/gestures";
 
 export function installDevHook() {
   if (process.env.NODE_ENV !== "development" || typeof window === "undefined") return;
@@ -27,6 +29,18 @@ export function installDevHook() {
       return "mounted " + name;
     },
     host: () => runtimeHost.get(),
+    // synthetic input (development only, excluded from production): replays landmark traces through the
+    // SAME gesture engine + pointer bus as the webcam path. Never counted as a camera result.
+    synth: {
+      engine: new GestureEngine(),
+      frame(hands: any[], tMs: number, view = { w: 1280, h: 720 }) {
+        (window as any).__NL_SYNTH_CURSORS = true;
+        const out = this.engine.update(hands, tMs, { videoW: 640, videoH: 480, viewW: view.w, viewH: view.h, mirror: true });
+        input.feed(out.pointers, out.edges);
+        return out;
+      },
+      input,
+    },
     store: useLab,
     orch,
   };

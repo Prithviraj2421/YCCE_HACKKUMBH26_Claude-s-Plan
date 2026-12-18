@@ -56,6 +56,7 @@ export function buildSrcdoc(opts: { origin: string; sessionId: string; instanceI
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <script>${boot}</script>
 <style>
+:root{color-scheme:light}
 html,body{margin:0;height:100%;background:#07090F;color:#E8EDF5;font:12px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;overflow:hidden}
 #stage{position:absolute;inset:0}
 .layer{position:absolute;inset:0;width:100%;height:100%;display:block}

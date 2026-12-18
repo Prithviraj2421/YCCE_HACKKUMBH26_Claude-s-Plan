@@ -13,7 +13,9 @@ export async function POST(req: Request) {
     .slice(-12)
     .filter((m: any) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .map((m: any) => ({ role: m.role, content: m.content.slice(0, 3000) }));
-  const system = PROFESSOR_SYSTEM + (mode === "react" ? "\n\n" + PROFESSOR_REACT : "") + languageInstruction(lang) + "\n\n" + ctx;
+  const SUMMARY = `The learner just grabbed or selected ONE object (see "summaryOf" in the context). In 2–3 short, plain sentences for a student: what it is, what it does in this experiment, and one live number from its properties or the measurements with its unit. No actions, no headings, no LaTeX blocks.`;
+  const system = PROFESSOR_SYSTEM + (mode === "react" ? "\n\n" + PROFESSOR_REACT : mode === "summary" ? "\n\n" + SUMMARY : "") + languageInstruction(lang) + "\n\n" + ctx;
+  if (mode === "summary") return streamModel("reasoning", system, [{ role: "user", content: "Summarise the object I am holding." }], { maxOutputTokens: 220, temperature: 0.3 });
   if (!history.length || mode === "react") history.push({ role: "user", content: mode === "react" ? "React to my latest manipulation." : "Introduce this experiment briefly and suggest what to try first." });
   return streamModel("reasoning", system, history, { maxOutputTokens: 900, temperature: 0.4 });
 }

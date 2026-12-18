@@ -6,9 +6,11 @@ import { RuntimeHost, runtimeHost } from "@/lib/runtime/host";
 import { handleTelemetry, mountApp, generate } from "@/lib/orchestrator";
 import { useLab, GEN_STAGES } from "@/lib/store";
 import { NarrationPopup, NarrationCaption } from "./Narration";
+import { HandControls, CardsBackdrop } from "./HandControls";
 
 export function Viewport() {
   const ref = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = new RuntimeHost(ref.current!, useLab.getState().sessionId);
     runtimeHost.set(h);
@@ -18,8 +20,10 @@ export function Viewport() {
     return () => { off(); h.dispose(); runtimeHost.set(null); };
   }, []);
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void" data-testid="viewport">
+    <div ref={view} className="relative h-full w-full overflow-hidden bg-void" data-testid="viewport">
+      <CardsBackdrop />
       <div ref={ref} className="absolute inset-0" />
+      <HandControls viewRef={view} />
       <GenerationOverlay />
       <NarrationPopup />
       <NarrationCaption />

@@ -69,6 +69,25 @@ const K = {
   pendingCause: null,
   frameMs: 0,
   fps: 0,
+  // ---- universal interaction (hands / mouse / cards) ----
+  mode: "interact", // "interact" | "dissect"
+  mouseGrab: false, // mouse drags move any registered object (camera orbit on empty space)
+  partPick: true, // segmented assets select individual named parts
+  interactions: [], // validated META.interactions
+  handlers: new Map(), // lab.interact id -> {mod, cb, target, axis, gesture}
+  caps: new Map(), // pointer id -> capture
+  ptrSeq: new Map(), // pointer id -> last seq (stale frame guard)
+  hover: new Map(), // pointer id -> {id, helper}
+  hidden: new Set(), // objects hidden by isolate (restored by show-all)
+  orig: new Map(), // part id -> original local transform (exact reassembly)
+  undo: [],
+  explode: new Map(), // assembly id -> factor
+  ar: null, // {on, W, Winv, prev, binds}
+  flows: new Set(),
+  assembled: new Map(), // part id -> assembled local position (as loaded)
+  assembledLook: new Map(), // part id -> {material, color, opacity, transparent} as loaded (colour key)
+  lockAssembly: true, // organs stay together until the learner chooses to separate them
+  flowOverlay: new Map(), // asset id -> [handles]
 };
 
 // ------------------------------------------------------------------ bridge
@@ -117,9 +136,14 @@ function clampParam(s, v) {
   if (s.kind === "integer" || s.kind === "toggle") x = Math.round(x);
   return Math.min(s.max, Math.max(s.min, x));
 }
-function setParam(id, value, origin = "host", cmdId) {
+const SPLIT_RE = /dissect|explod|disassembl/i; // generated "take apart" controls start assembled (not physics separations)
+const UNLOCK_RE = /dissect|explod|disassembl|reveal|cutaway|cross.?section|transparen|x.?ray|internal|inside/i; // learner changing these may alter the organ's look
+const isSplitParam = (s) => s && SPLIT_RE.test(`${s.id} ${s.label ?? ""}`);
+const isUnlockParam = (s) => s && UNLOCK_RE.test(`${s.id} ${s.label ?? ""}`);
+function setParam(id, value, origin = "host", cmdId, extra) {
   const s = K.specs[id];
   if (!s) throw new Error(`Unknown parameter "${id}"`);
+  if (origin !== "runtime" && isUnlockParam(s)) K.lockAssembly = false; // the learner asked for it
   const prev = K.params[id];
   const requested = Number(value);
   const v = clampParam(s, requested);
@@ -130,7 +154,7 @@ function setParam(id, value, origin = "host", cmdId) {
   const ev = bridge.post("state-changed", {
     simId: K.simId, revision: K.revision, origin, key: id, prev, value: v, unit: s.unit,
     range: [s.min, s.max], boundary, measurements: measurementsSnapshot(),
-    payload: { requested, clamped, label: s.label, cmdId },
+    payload: { requested, clamped, label: s.label, cmdId, ...(extra || {}) },
   });
   if (boundary) emit("boundary-reached", { origin, key: id, value: v, unit: s.unit, range: [s.min, s.max], boundary, measurements: measurementsSnapshot(), payload: { cause: ev } });
   K.pendingCause = ev; // next measurement frame is attributed to this change
@@ -224,7 +248,7 @@ function svgLayer() {
 // ------------------------------------------------------------------ Three.js world
 function scene3d(opts = {}) {
   if (!K.three) {
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -277,28 +301,31 @@ function scene3d(opts = {}) {
     ray.params.Line.threshold = 0.05;
     // 2D overlays drawn over a 3D scene must not swallow orbit/selection clicks
     stage.classList.add("has3d");
-    renderer.domElement.addEventListener("pointerdown", (e) => { K._down = [e.clientX, e.clientY]; });
-    renderer.domElement.addEventListener("pointerup", (e) => {
-      if (!K._down || Math.hypot(e.clientX - K._down[0], e.clientY - K._down[1]) > 5) return;
-      const r = renderer.domElement.getBoundingClientRect();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const roots = K.modules.map((m) => m.root).filter(Boolean);
-      const hits = ray.intersectObjects(roots, true).filter((h) => h.object.visible && !h.object.isCSS2DObject && !h.object.userData.kernel);
-      if (!hits.length) return select(null, "scene");
-      const regs = [...K.objects.values()].filter((o) => o.obj?.isObject3D);
-      let o = hits[0].object;
-      while (o) { const f = regs.find((rg) => rg.obj === o); if (f) return select(f.id, "scene"); o = o.parent; }
-      // not registered by the generated code: auto-register the top-level part that was clicked
-      let top = hits[0].object;
-      while (top.parent && !roots.includes(top.parent)) top = top.parent;
-      const id = "auto:" + top.uuid.slice(0, 6);
-      if (!K.objects.has(id)) {
-        const nm = top.name || top.userData.assetId || top.userData.specimen || hits[0].object.name || (top.isPoints ? "Particle system" : top.geometry?.type?.replace("Geometry", "") || "Object");
-        register(id, top, { name: humanize(nm), role: top.userData.description || (top.isPoints ? "particle visualisation" : "scene object"), description: top.userData.license ? `Asset: ${top.userData.assetId} (${top.userData.license})` : "", props: () => { const b = new THREE.Box3().setFromObject(top); const s = b.getSize(new THREE.Vector3()); return { x: top.position.x, y: top.position.y, z: top.position.z, width: s.x, height: s.y, depth: s.z }; } });
-        K.objects.get(id).owner = K.modules.find((m) => m.root && (m.root === top.parent))?.id;
-      }
-      select(id, "scene");
+    // mouse/touch: click = select (shared pickObject path, same as hands); drag on a grabbable object = capture
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      K._down = [e.clientX, e.clientY];
+      if (e.button !== 0) return;
+      const ndc = toNdc(e.clientX, e.clientY);
+      const pk = pickObject(ndc);
+      if (pk && mouseCanGrab(pk)) { e.preventDefault(); pointerDown("mouse", ndc, { pick: pk, source: "mouse" }); renderer.domElement.setPointerCapture?.(e.pointerId); }
     });
+    renderer.domElement.addEventListener("pointermove", (e) => { if (K.caps.has("mouse")) pointerMove("mouse", toNdc(e.clientX, e.clientY)); });
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      const moved = !K._down || Math.hypot(e.clientX - K._down[0], e.clientY - K._down[1]) > 5;
+      if (K.caps.has("mouse")) { pointerUp("mouse", "up", moved ? undefined : toNdc(e.clientX, e.clientY)); return; }
+      if (moved) return;
+      const pk = pickObject(toNdc(e.clientX, e.clientY), { autoRegister: true });
+      select(pk ? pk.id : null, "scene");
+    });
+    renderer.domElement.addEventListener("pointercancel", () => { if (K.caps.has("mouse")) pointerUp("mouse", "cancel"); });
+    renderer.domElement.addEventListener("wheel", (e) => {
+      if (!(e.shiftKey || e.altKey) || !K.selected) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const sel = K.objects.get(K.selected); if (!sel) return;
+      const id = sel.meta.isPart && K.mode !== "dissect" ? sel.meta.parent : K.selected;
+      const d = e.deltaY || e.deltaX;
+      try { partOp(e.shiftKey ? { op: "transform", id, scale: d < 0 ? 1.1 : 1 / 1.1 } : { op: "transform", id, rotate: d < 0 ? 0.15 : -0.15 }); } catch {}
+    }, { capture: true, passive: false });
     const fit = () => {
       const r = stage.getBoundingClientRect();
       renderer.setSize(r.width, r.height, false);
@@ -309,7 +336,7 @@ function scene3d(opts = {}) {
     };
     K.resizeFns.push(fit);
     fit();
-    K.three = { renderer, scene, camera, controls, composer, bloom, labels, grid, catcher, hemi, highlight: null };
+    K.three = { renderer, scene, camera, controls, composer, bloom, labels, grid, catcher, hemi, highlight: null, ray };
   } else {
     if (opts.bloom !== undefined) K.three.bloom.strength = Math.min(opts.bloom, 0.9);
     if (opts.grid !== undefined) K.three.grid.visible = opts.grid !== false;
@@ -532,6 +559,13 @@ async function asset(id, opts = {}) {
     const gltf = await new Promise((ok, bad) => loader.parse(res.data, "", ok, bad));
     obj = gltf.scene;
     obj.userData.animations = gltf.animations;
+    // GLTFLoader sanitizes node names ("mitral valve" -> "mitral_valve"); keep the source labels
+    const nodes = gltf.parser?.json?.nodes ?? [];
+    obj.traverse((o) => {
+      const a = gltf.parser?.associations?.get(o);
+      const nd = a && Number.isInteger(a.nodes) ? nodes[a.nodes] : null;
+      if (nd && nd.mesh !== undefined && nd.name) o.userData.sourceName = String(nd.name);
+    });
   } else if (res.format === "obj") {
     obj = new OBJLoader().parse(typeof res.data === "string" ? res.data : new TextDecoder().decode(res.data));
   } else if (res.format === "stl") {
@@ -568,14 +602,133 @@ async function asset(id, opts = {}) {
     const override = opts.material ? asMat(opts.material) : null;
     obj.traverse((o) => { if (o.isMesh) { o.material = override ?? o.material.clone(); if (opts.color) o.material.color?.set(opts.color); } });
   }
-  const wrapped = normalizeObject(shadowed(obj), opts.size ?? 2);
-  const parts = [];
-  obj.traverse((o) => { if (o.isMesh && o.name) parts.push(o.name); });
-  wrapped.userData.parts = parts;
+  if ((res.tags ?? []).some((t) => t === "anatomy" || t === "organ") && !opts.material && !opts.color && opts.colorize !== false) colorizeAnatomy(obj);
+  const isAnatomy = (res.tags ?? []).some((t) => t === "anatomy" || t === "organ");
+  // organs are the main subject: never smaller than 3 units, whatever size the generated code asks for
+  const wrapped = normalizeObject(shadowed(obj), isAnatomy ? Math.max(3, Number(opts.size) || 3.5) : opts.size ?? 2);
+  if (isAnatomy) wrapped.userData.anatomy = true;
+  if (Array.isArray(res.flows)) wrapped.userData.flows = res.flows.slice(0, 6);
+  // named sub-meshes = selectable parts (only real loaded nodes; single meshes stay whole objects)
+  const partNodes = [];
+  obj.traverse((o) => {
+    if (o.userData.sourceName) partNodes.push({ node: o, label: o.userData.sourceName });
+    else if (o.isMesh && o.name && o !== obj && res.format !== "points") partNodes.push({ node: o, label: o.name.replace(/_/g, " ") });
+  });
+  const seenNodes = new Set();
+  wrapped.userData.partNodes = partNodes.filter((p) => !seenNodes.has(p.node) && seenNodes.add(p.node));
+  wrapped.userData.parts = wrapped.userData.partNodes.map((p) => p.label);
   wrapped.userData.assetId = id;
   wrapped.userData.license = res.license;
   return wrapped;
 }
+// Educational colour key (textbook convention: oxygen-rich red, oxygen-poor blue, valves gold, lobes distinct).
+const ANATOMY_COLORS = [
+  [/pulmonary vein/, "#e8434f"], [/pulmonary (trunk|artery)/, "#3d6be0"], [/vena cava|cardiac vein|\bvein/, "#3557c9"],
+  [/aorta|coronary|arter/, "#e0303a"], [/valve/, "#f2c14e"], [/papillary/, "#ff9f43"],
+  [/wall of left atrium/, "#f26d6d"], [/wall of right atrium/, "#5f86f0"], [/left atrium/, "#ff6b6b"], [/right atrium/, "#557cf0"],
+  [/left ventricle/, "#d63c3c"], [/right ventricle/, "#4a6fe0"],
+  [/upper lobe/, "#ff8fab"], [/middle lobe/, "#ffb38a"], [/lower lobe/, "#f48fb1"], [/lung surface/, "#ffc4d0", 0.28],
+  [/frontal lobe/, "#5dade2"], [/parietal lobe/, "#58d68d"], [/temporal lobe/, "#f5b041"], [/occipital lobe/, "#af7ac5"], [/cerebellum/, "#ec7063"],
+  [/limbic/, "#f7dc6f"], [/insula/, "#48c9b0"], [/subcortex/, "#a3e4d7"], [/pons|midbrain|medulla/, "#f0b27a"], [/thalamus/, "#f1948a"], [/ventricular/, "#85c1e9", 0.7],
+  [/mandible/, "#f5cba7"], [/frontal bone/, "#fdebd0"], [/parietal bone/, "#fad7a0"], [/temporal bone/, "#f8c471"], [/occipital bone/, "#f0b27a"], [/sphenoid/, "#d2b4de"],
+  [/maxilla/, "#aed6f1"], [/zygomatic/, "#a9dfbf"], [/nasal/, "#f9e79f"], [/palatine|lacrimal|vomer|ethmoid|concha/, "#e8daef"],
+  [/sclera/, "#f4f6f7"], [/cornea/, "#aee6ff", 0.3], [/iris/, "#2e86c1"], [/lens/, "#fdfefe", 0.55], [/choroid/, "#a93226"], [/vitreous/, "#d6eaf8", 0.22], [/ligament/, "#f5b7b1"],
+];
+function colorizeAnatomy(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = normName(o.userData.sourceName ?? o.name);
+    const hit = ANATOMY_COLORS.find(([re]) => re.test(n)); if (!hit) return;
+    const [, color, opacity] = hit;
+    o.material = new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.18, roughness: 0.55, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.6, ...(opacity ? { transparent: true, opacity, depthWrite: false } : {}) });
+    o.userData.anatomyColor = color;
+  });
+}
+// ---- live flow along a path through named parts (schematic): particles pulse with a heart rate
+let dotTex = null;
+function dotTexture() {
+  if (dotTex) return dotTex;
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  dotTex = new THREE.CanvasTexture(c); return dotTex;
+}
+function flowThrough(root, partNames, { color = "#ff3b3b", colorEnd, count = 260, speed = 0.35, bpm = 72, size = 0.16, name = "flow" } = {}) {
+  root.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const pts = [], nodes = [], names = [];
+  for (const nm of partNames) { const n = part(root, nm); if (n) { pts.push(new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3()).applyMatrix4(inv)); nodes.push(n); names.push(humanize(n.userData.sourceName ?? nm)); } }
+  if (pts.length < 2) throw new Error(`flow "${name}": need at least two existing parts (found ${pts.length})`);
+  const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const radius = new THREE.Box3().setFromPoints(pts).getSize(new THREE.Vector3()).length() * 0.02;
+  const jitter = Array.from({ length: count }, () => [(Math.random() - 0.5) * radius, (Math.random() - 0.5) * radius, (Math.random() - 0.5) * radius]);
+  const u = Float32Array.from({ length: count }, (_, i) => i / count);
+  const c0 = new THREE.Color(color), c1 = new THREE.Color(colorEnd ?? color), c = new THREE.Color();
+  // keep a constant on-screen size inside scaled asset wrappers
+  const ws = new THREE.Vector3(); root.getWorldScale(ws);
+  const mat = new THREE.PointsMaterial({ size, map: dotTexture(), vertexColors: true, transparent: true, opacity: 1, depthWrite: false, depthTest: false, sizeAttenuation: true, toneMapped: false });
+  const points = new THREE.Points(geo, mat); points.renderOrder = 10; points.userData.kernel = true; points.name = "flow:" + name; points.frustumCulled = false;
+  // translucent "vessel" tube along the path so the route is readable
+  const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 96, radius * 0.9, 8, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false }));
+  line.userData.kernel = true; line.renderOrder = 9;
+  const group = new THREE.Group(); group.add(line, points); group.userData.kernel = true; group.name = "flow:" + name;
+  // direction arrows along the vessel path
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const t of [0.18, 0.42, 0.66, 0.9]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 2.2, radius * 5, 16), new THREE.MeshBasicMaterial({ color, depthTest: false, toneMapped: false }));
+    cone.position.copy(curve.getPointAt(t)); cone.quaternion.setFromUnitVectors(up, curve.getTangentAt(t).normalize());
+    cone.renderOrder = 11; cone.userData.kernel = true; group.add(cone);
+  }
+  // pulse front (bolus) + "where is the blood now" label, active part glows
+  const bolus = new THREE.Mesh(new THREE.SphereGeometry(radius * 2.4, 16, 12), new THREE.MeshBasicMaterial({ color: c1, transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }));
+  bolus.renderOrder = 12; bolus.userData.kernel = true; group.add(bolus);
+  const el = document.createElement("div"); el.className = "lbl accent"; el.style.borderColor = color; el.style.color = "#fff"; el.style.background = "rgba(10,14,22,.85)";
+  const tag = new CSS2DObject(el); tag.userData.kernel = true; group.add(tag);
+  const baseGlow = nodes.map((n) => n.material?.emissiveIntensity ?? 0);
+  root.add(group);
+  const st = { speed, bpm, t: 0, head: 0, active: -1 };
+  const p = new THREE.Vector3();
+  const wrap = (x) => { const y = x % 1; return Number.isFinite(y) ? (y < 0 ? y + 1 : y) : 0; };
+  group.userData.tick = (dt) => {
+    if (!(dt >= 0)) dt = 0;
+    st.t += dt;
+    const beat = Math.pow(Math.max(0, Math.sin(2 * Math.PI * st.t * st.bpm / 60)), 2); // pulsatile ejection
+    const v = st.speed * (0.25 + 1.6 * beat) * (st.bpm / 72);
+    for (let i = 0; i < count; i++) {
+      u[i] = wrap(u[i] + v * dt);
+      curve.getPointAt(u[i], p);
+      pos[i * 3] = p.x + jitter[i][0]; pos[i * 3 + 1] = p.y + jitter[i][1]; pos[i * 3 + 2] = p.z + jitter[i][2];
+      c.copy(c0).lerp(c1, u[i]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    // the bolus travels one full path every few beats; the nearest real part lights up and is named
+    st.head = wrap(st.head + v * dt * 0.8);
+    curve.getPointAt(st.head, p); bolus.position.copy(p); bolus.material.color.copy(c0).lerp(c1, st.head);
+    let k = 0, bd = Infinity; for (let j = 0; j < pts.length; j++) { const d = pts[j].distanceToSquared(p); if (d < bd) { bd = d; k = j; } }
+    if (k !== st.active) {
+      if (st.active >= 0) { const m = nodes[st.active].material; if (m?.emissiveIntensity !== undefined) m.emissiveIntensity = baseGlow[st.active]; }
+      const m = nodes[k].material; if (m?.emissiveIntensity !== undefined) m.emissiveIntensity = Math.max(0.85, baseGlow[k] * 4);
+      st.active = k;
+      el.textContent = `${k + 1}/${pts.length} ${names[k]}${k < pts.length - 1 ? " → " + names[k + 1] : ""}`;
+      tag.position.copy(pts[k]).add(new THREE.Vector3(0, radius * 10, 0));
+    }
+  };
+  group.userData.dispose = () => { if (st.active >= 0) { const m = nodes[st.active].material; if (m?.emissiveIntensity !== undefined) m.emissiveIntensity = baseGlow[st.active]; } el.remove(); };
+  K.flows.add(group);
+  current?.disposers.push(() => { K.flows.delete(group); });
+  return { group, curve, set bpm(x) { st.bpm = Math.max(0, Number(x) || 0); }, get bpm() { return st.bpm; }, set speed(x) { st.speed = Number(x) || 0; }, remove() { K.flows.delete(group); group.userData.dispose?.(); group.removeFromParent(); disposeTree(group); } };
+}
+/** Catalog-defined flows for an asset (e.g. heart3d circulation, lungs3d oxygenation). */
+function assetFlows(root, opts = {}) {
+  const out = [];
+  if (root?.userData) root.userData.flowsActive = true;
+  for (const f of root?.userData?.flows ?? []) { try { out.push(flowThrough(root, f.parts, { ...f, ...opts, color: f.color, colorEnd: f.colorEnd, name: f.name })); } catch (e) { emit("log", { payload: e.message }); } }
+  return out;
+}
+
 /** Never let a missing/hallucinated asset id kill the lab: closest specimen, else a labelled placeholder. */
 async function resolveAsset(id, opts = {}) {
   const key = String(id);
@@ -603,7 +756,17 @@ function placeholder(name, opts = {}) {
   g.userData.placeholder = true;
   return g;
 }
-const part = (obj, name) => { let hit = null; obj.traverse((o) => { if (!hit && o.name && o.name.toLowerCase().includes(String(name).toLowerCase())) hit = o; }); return hit; };
+const normName = (x) => String(x ?? "").toLowerCase().replace(/[_\s]+/g, " ").trim();
+/** Find a named sub-part: exact source name first, then whole-word match (shortest wins: "left atrium" never returns "wall of left atrium"). */
+const part = (obj, name) => {
+  const q = normName(name); if (!q || !obj?.traverse) return null;
+  const cands = [];
+  obj.traverse((o) => { const n = normName(o.userData?.sourceName ?? o.name); if (n) cands.push([n, o]); });
+  const exact = cands.find(([n]) => n === q); if (exact) return exact[1];
+  const re = new RegExp(`(^| )${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+  const word = cands.filter(([n]) => re.test(n)).sort((a, b) => a[0].length - b[0].length)[0]; if (word) return word[1];
+  return cands.filter(([n]) => n.includes(q)).sort((a, b) => a[0].length - b[0].length)[0]?.[1] ?? null;
+};
 function mat(name = "plastic", over = {}) {
   if (typeof name === "object") { over = name; name = "plastic"; }
   const base = MATS[name] ?? { color: name };
@@ -818,17 +981,62 @@ function label(target, text, opts = {}) {
 
 // ------------------------------------------------------------------ selection / highlight / focus
 function register(id, obj, meta = {}) {
-  K.objects.set(id, { id, obj, meta: { name: meta.name ?? id, role: meta.role ?? "", description: meta.description ?? "", props: meta.props }, owner: current?.id });
+  id = String(id).slice(0, 80);
+  K.objects.set(id, { id, obj, meta: { name: meta.name ?? id, role: meta.role ?? "", description: meta.description ?? "", props: meta.props, parent: meta.parent, isPart: !!meta.isPart }, owner: meta.owner ?? current?.id });
   if (obj?.isObject3D) obj.userData.labId = id;
+  if (obj?.isObject3D && !meta.isPart && obj.userData.partNodes?.length) registerParts(id, obj);
+  if (obj?.isObject3D && !meta.isPart && obj.userData.flows?.length && meta.flows !== false) {
+    const owner = current;
+    setTimeout(() => { if (!obj.userData.flowsActive && K.objects.get(id)?.obj === obj && !K.flowOverlay.has(id)) { const prev = current; current = owner; try { K.flowOverlay.set(id, assetFlows(obj)); } finally { current = prev; } objectsChanged(); } }, 1200);
+  }
+  objectsChanged();
   return obj;
 }
+const slug = (x) => normName(x).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part";
+/** Per-instance part registry from the actually loaded nodes: <instanceId>/<part-slug>. */
+function registerParts(parentId, root) {
+  const parent = K.objects.get(parentId);
+  const used = new Set();
+  for (const { node, label } of root.userData.partNodes) {
+    let pid = `${parentId}/${slug(label)}`; let k = 2;
+    while (used.has(pid)) pid = `${parentId}/${slug(label)}-${k++}`;
+    used.add(pid);
+    const nice = humanize(label);
+    K.objects.set(pid, {
+      id: pid, obj: node, owner: parent?.owner,
+      meta: { name: nice, role: "part", parent: parentId, isPart: true, sourceName: label, description: `Part of ${parent?.meta.name ?? parentId}${root.userData.license ? ` · ${root.userData.assetId} (${root.userData.license})` : ""}`,
+        props: () => { const b = new THREE.Box3().setFromObject(node); const c = b.getCenter(new THREE.Vector3()); const z = b.getSize(new THREE.Vector3()); const o = K.orig.get(pid); return { x: c.x, y: c.y, z: c.z, width: z.x, height: z.y, depth: z.z, displaced: layers.get(pid)?.dp.length() ?? 0, visible: node.visible ? 1 : 0 }; } },
+    });
+    node.userData.labId = pid;
+    if (!K.assembled.has(pid)) {
+      K.assembled.set(pid, node.position.clone());
+      const m = node.material;
+      K.assembledLook.set(pid, { material: m, color: m?.color?.getHex?.(), opacity: m?.opacity, transparent: m?.transparent });
+    }
+  }
+}
+let objTimer = null;
+function objectsChanged() { clearTimeout(objTimer); objTimer = setTimeout(emitObjects, 120); }
+function objectList() {
+  const out = [];
+  for (const o of K.objects.values()) {
+    if (out.length >= 300) break;
+    const node = o.obj;
+    out.push({ id: o.id, name: String(o.meta.name).slice(0, 80), role: String(o.meta.role || "").slice(0, 60), parent: o.meta.parent, isPart: o.meta.isPart || undefined,
+      visible: node?.isObject3D ? node.visible : undefined, detached: o.meta.isPart && isMoved(o.id) ? true : undefined, moved: !o.meta.isPart && isMoved(o.id) ? true : undefined,
+      parts: o.meta.isPart ? undefined : node?.userData?.partNodes?.length || undefined,
+      flows: o.meta.isPart ? undefined : node?.userData?.flows?.length || undefined, flowOn: K.flowOverlay.has(o.id) || undefined });
+  }
+  return out;
+}
+function emitObjects() { emit("objects", { payload: { objects: objectList(), mode: K.mode, explode: Object.fromEntries(K.explode), undo: K.undo.length } }); }
 function objectInfo(id) {
   const o = K.objects.get(id);
   if (!o) return null;
   let props = {};
   try { props = typeof o.meta.props === "function" ? o.meta.props() : o.meta.props ?? {}; } catch (e) { props = { error: String(e.message) }; }
   for (const k in props) if (typeof props[k] === "number") props[k] = round(props[k]);
-  return { id, name: o.meta.name, role: o.meta.role, description: o.meta.description, props };
+  return { id, name: o.meta.name, role: o.meta.role, description: o.meta.description, props, parent: o.meta.parent, isPart: o.meta.isPart || undefined };
 }
 function select(id, origin = "scene") {
   K.selected = id && K.objects.has(id) ? id : null;
@@ -980,9 +1188,13 @@ const humanize = (s) => {
 /** Fit camera, clipping planes and fog to what the modules actually built. */
 function fitView({ force = false, margin = 1.25 } = {}) {
   const T = K.three;
-  if (!T) return false;
+  if (!T || K.ar?.on) return false;
   const box = new THREE.Box3();
-  for (const m of K.modules) if (m.root) m.root.traverse((o) => {
+  let regs = [...K.objects.values()].filter((e) => !e.meta.isPart && e.obj?.isObject3D && visibleChain(e.obj));
+  const organs = regs.filter((e) => e.obj.userData?.anatomy);
+  if (organs.length) regs = organs; // the organ is the subject: frame it, not the supporting shapes
+  for (const e of regs) { const b = new THREE.Box3().setFromObject(e.obj); if (!b.isEmpty() && Number.isFinite(b.min.x)) box.union(b); }
+  if (box.isEmpty()) for (const m of K.modules) if (m.root) m.root.traverse((o) => {
     if ((o.isMesh || o.isPoints || o.isInstancedMesh) && o.visible && !o.userData.kernel && o.geometry) {
       o.geometry.computeBoundingBox?.();
       const b = o.geometry.boundingBox;
@@ -1013,7 +1225,7 @@ function tuneDepth(dist, radius) {
   cam.near = Math.max(0.005, Math.min(0.1, dist / 500));
   cam.far = Math.max(200, (dist + radius) * 20);
   cam.updateProjectionMatrix();
-  T.scene.fog.density = 0.018 * Math.min(1, 9 / Math.max(9, dist + radius));
+  if (T.scene.fog) T.scene.fog.density = 0.018 * Math.min(1, 9 / Math.max(9, dist + radius));
   T.controls.maxDistance = Math.max(50, (dist + radius) * 6);
 }
 
@@ -1023,8 +1235,8 @@ function setTheme(t) {
   document.body.classList.toggle("light", K.theme === "light");
   const P = PALETTES[K.theme];
   if (K.three) {
-    K.three.scene.background = new THREE.Color(P.bg);
-    K.three.scene.fog.color.set(P.bg);
+    if (!K.passthrough && !K.ar?.on) K.three.scene.background = new THREE.Color(P.bg);
+    K.three.scene.fog?.color.set(P.bg);
     K.three.hemi.color.set(P.hemiSky); K.three.hemi.groundColor.set(P.hemiGround);
     const gm = K.three.grid.material; (Array.isArray(gm) ? gm : [gm]).forEach((m) => m.color?.set(P.gridMinor));
     K.three.catcher.material.opacity = K.theme === "light" ? 0.18 : 0.35;
@@ -1036,10 +1248,73 @@ function emphasize(id, on = true) {
   K.emph = o?.isObject3D ? { obj: o, t0: performance.now() } : null;
   highlight(o ? id : null);
 }
+/** World-space box of an object: {size:[x,y,z], center:[x,y,z], min, max, radius}. */
+function bbox(obj) {
+  const b = new THREE.Box3().setFromObject(obj); const sz = b.getSize(new THREE.Vector3()); const c = b.getCenter(new THREE.Vector3());
+  return { size: arr3(sz), center: arr3(c), min: arr3(b.min), max: arr3(b.max), radius: round(sz.length() / 2) };
+}
+function boxGap(a, b) {
+  const dx = Math.max(0, b.min.x - a.max.x, a.min.x - b.max.x), dy = Math.max(0, b.min.y - a.max.y, a.min.y - b.max.y), dz = Math.max(0, b.min.z - a.max.z, a.min.z - b.max.z);
+  return Math.hypot(dx, dy, dz);
+}
+/** Uniformly scale an object so its largest dimension equals `size` (keeps position). */
+function fitSize(obj, size) { const sz = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()); const m = Math.max(sz.x, sz.y, sz.z); if (m > 0 && Number.isFinite(m)) obj.scale.multiplyScalar(size / m); return obj; }
+/** Geometry facts the generator can act on: sizes, positions, long axis, on-screen coverage, off-screen, overlaps. */
+function layoutReport() {
+  const T = K.three; if (!T) return null;
+  T.scene.updateMatrixWorld(true);
+  const objs = [...K.objects.values()].filter((e) => !e.meta.isPart && e.obj?.isObject3D && visibleChain(e.obj)).slice(0, 24);
+  const items = objs.map((e) => {
+    const b = new THREE.Box3().setFromObject(e.obj); if (b.isEmpty() || !Number.isFinite(b.min.x)) return null;
+    const sz = b.getSize(new THREE.Vector3()); const c = b.getCenter(new THREE.Vector3());
+    const dims = [sz.x, sz.y, sz.z]; const long = ["x", "y", "z"][dims.indexOf(Math.max(...dims))];
+    // projected screen box (fraction of the viewport)
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1, behind = 0;
+    for (const cx of [b.min.x, b.max.x]) for (const cy of [b.min.y, b.max.y]) for (const cz of [b.min.z, b.max.z]) {
+      const v = new THREE.Vector3(cx, cy, cz).project(T.camera); if (v.z > 1) behind++;
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+    }
+    const cl = (v) => Math.max(-1, Math.min(1, v));
+    const visW = Math.max(0, cl(x1) - cl(x0)), visH = Math.max(0, cl(y1) - cl(y0)), fullW = Math.max(1e-9, x1 - x0), fullH = Math.max(1e-9, y1 - y0);
+    return { id: e.id, name: e.meta.name, organ: e.obj.userData?.anatomy || undefined, size: arr3(sz), center: arr3(c), longAxis: long, aspect: round(Math.max(...dims) / Math.max(1e-9, Math.min(...dims))),
+      screen: round(Math.max(visW, visH) / 2), onScreen: round((visW * visH) / (fullW * fullH)), behindCamera: behind === 8 || undefined, box: b };
+  }).filter(Boolean);
+  const overlaps = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const A = items[i].box, B = items[j].box; if (!A.intersectsBox(B)) continue;
+    const I = A.clone().intersect(B); const vol = (bx) => { const z = bx.getSize(new THREE.Vector3()); return z.x * z.y * z.z; };
+    const r = vol(I) / Math.max(1e-12, Math.min(vol(A), vol(B)));
+    overlaps.push({ a: items[i].id, b: items[j].id, overlap: round(r), contains: A.containsBox(B) ? items[i].id : B.containsBox(A) ? items[j].id : undefined });
+  }
+  // connectivity: gap to the nearest other registered object, relative to own size
+  for (const it of items) {
+    let gap = Infinity;
+    for (const o of items) if (o !== it) gap = Math.min(gap, it.box.distanceToPoint(o.box.getCenter(new THREE.Vector3())) <= 0 ? 0 : boxGap(it.box, o.box));
+    const own = Math.max(...it.size);
+    if (Number.isFinite(gap)) { it.gap = round(gap); if (items.length > 1 && gap > 0.35 * own && gap > 0.15) it.isolated = true; }
+  }
+  // motion since shortly after mount: did anything move, did any measurement change?
+  let anyObjectMoved = false;
+  for (const e of objs) { const p0 = K.poseT0?.get(e.id); if (!p0) continue; e.obj.updateWorldMatrix(true, false); const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); e.obj.matrixWorld.decompose(pos, q, sc); if (pos.distanceTo(p0.pos) > 1e-3 || q.angleTo(p0.q) > 1e-3) anyObjectMoved = true; }
+  if (K.flows.size) anyObjectMoved = true;
+  const constant = [], changing = [];
+  for (const [id, h] of Object.entries(K.history)) { const vals = h.slice(-60).map((p) => p[1]); if (vals.length < 3) continue; (Math.max(...vals) - Math.min(...vals) > 1e-9 * Math.max(1, Math.abs(vals[0])) ? changing : constant).push(id); }
+  let meshes = 0; for (const m of K.modules) m.root?.traverse((o) => { if ((o.isMesh || o.isPoints || o.isInstancedMesh) && !o.userData.kernel && visibleChain(o)) meshes++; });
+  const motion = { anyObjectMoved, anyMeasurementChanged: changing.length > 0, constant, changing };
+  const subject = items.slice().sort((a, b) => b.size[0] * b.size[1] * b.size[2] - a.size[0] * a.size[1] * a.size[2])[0];
+  return { camera: { position: arr3(T.camera.position), target: arr3(T.controls.target), fov: T.camera.fov }, subject: subject?.id, objects: items.map(({ box, ...r }) => r), overlaps: overlaps.slice(0, 20), motion, meshes,
+    geometryChecks: [...K.invariants.values()].filter((i) => /geom|fit|clear|inside|align|orient/i.test(i.id + " " + i.label)).map((i) => ({ id: i.id, label: i.label, ok: i.ok })) };
+}
 function makeLab(mod) {
   return {
     THREE, math, v3, mat, helix, coil, spring, tube, arrow, line, trail, gear, surface, label,
     lathe, extrude, roundedBox, capsule, cylinder, sphere, torus, vectorField, streamlines, part,
+    /** particles streaming through named parts of an asset: lab.flowThrough(heart, ['left atrium','mitral valve','left ventricle','aortic valve','arch of aorta'], {color, colorEnd, bpm, speed}) */
+    flowThrough: (root, names, o) => flowThrough(root, names, o),
+    /** geometry: lab.bbox(obj) → {size, center, min, max, radius}; lab.fitSize(obj, size) → scale so largest dimension = size */
+    bbox: (o) => bbox(o), fitSize: (o, sz) => fitSize(o, sz),
+    /** catalog flow paths of an asset (heart3d: both circulations; lungs3d: oxygenation) → handles with .bpm / .speed */
+    flows: (root, o) => assetFlows(root, o),
     asset: (id, o) => resolveAsset(id, o),
     specimen: (name, o) => specimen(name, o),
     get colors() { return { ...PALETTES[K.theme] }; },
@@ -1071,6 +1346,15 @@ function makeLab(mod) {
     onResize: (fn) => { const g = guard(fn, "event", mod); K.resizeFns.push(g); mod.disposers.push(() => (K.resizeFns = K.resizeFns.filter((f) => f !== g))); },
     onDispose: (fn) => mod.disposers.push(fn),
     register: (id, obj, meta) => register(id, obj, meta),
+    /** Scientific hand/pointer handlers. cb: {target, axis, gesture, onGrab(e), onDrag(e), onRelease(e), onSpan(e), onCancel(e)} */
+    interact: (id, cb = {}) => {
+      if (typeof id !== "string" || !cb || typeof cb !== "object") throw new TypeError("lab.interact(id, { target, onGrab, onDrag, onRelease, onSpan })");
+      const w = {}; for (const k of ["onGrab", "onDrag", "onRelease", "onSpan", "onCancel"]) if (typeof cb[k] === "function") w[k] = guard(cb[k], "event", mod);
+      K.handlers.set(id, { mod, cb: w, target: cb.target, axis: cb.axis, gesture: cb.gesture });
+      mod.disposers.push(() => { if (K.handlers.get(id)?.mod === mod) K.handlers.delete(id); });
+    },
+    /** true while a hand / mouse / card holds this object (treat it as externally controlled) */
+    held: (id) => [...K.caps.values()].some((c) => c.id === id || c.rootId === id),
     select: (id) => select(id, "runtime"),
     highlight, focus,
     invariant: (id, labelText, fn) => invariant(id, labelText, fn, mod),
@@ -1091,13 +1375,26 @@ function disposeModule(mod) {
   for (const d of mod.disposers.splice(0)) { try { d(); } catch {} }
   for (const p of mod.particles) { p.points.geometry.dispose(); p.material.dispose(); p.release?.(); }
   mod.uiEls.forEach((e) => e.remove());
-  for (const [k, o] of K.objects) if (o.owner === mod.id) K.objects.delete(k);
+  for (const [k, o] of K.objects) if (o.owner === mod.id) { K.objects.delete(k); K.orig.delete(k); K.hidden.delete(k); K.flowOverlay.delete(k); }
+  for (const [pid, c] of K.caps) if (c.owner === mod.id || !K.objects.has(c.id)) pointerUp(pid, "cancel", undefined, "module replaced");
+  for (const [k, h] of K.handlers) if (h.mod === mod) K.handlers.delete(k);
+  K.undo = K.undo.filter((u) => K.objects.has(u.id));
+  for (const k of [...K.explode.keys()]) if (!K.objects.has(k)) K.explode.delete(k);
+  objectsChanged();
   for (const [k, i] of K.invariants) if (i.owner === mod.id) K.invariants.delete(k);
   for (const [k, s] of Object.entries(K.specs)) if (s.owner === mod.id) s.owner = "stale:" + mod.id;
   hud.querySelectorAll(".ro").forEach((e) => mod.uiEls.includes(e) && e.remove());
   K.modules = K.modules.filter((m) => m !== mod);
 }
-function applyMetaSpecs(meta, owner) {
+function applyMetaSpecs(meta, owner, kind) {
+  if (kind === "app") K.interactions = [];
+  // organs are presented assembled first: a generated "dissection / explode" control starts at its minimum
+  for (const sp of meta?.parameters ?? []) if (isSplitParam(sp) && (sp.kind ?? "number") !== "toggle" && Number(sp.default) > Number(sp.min)) sp.default = sp.min;
+  for (const b of Array.isArray(meta?.interactions) ? meta.interactions.slice(0, 16) : []) {
+    if (b && typeof b.id === "string" && typeof b.target === "string" && ["drag", "span", "twist", "tap"].includes(b.gesture) && ["move", "set-param", "custom", "select"].includes(b.effect)) {
+      K.interactions = K.interactions.filter((x) => x.id !== b.id).concat([{ ...b, owner }]);
+    }
+  }
   for (const s of meta?.parameters ?? []) registerParam(s, owner);
   for (const m of meta?.measurements ?? []) K.mspecs[m.id] = { ...m };
 }
@@ -1108,7 +1405,7 @@ async function runModule(code, meta, kind) {
   const prevCurrent = current;
   current = mod;
   K.modules.push(mod);
-  applyMetaSpecs(meta, id);
+  applyMetaSpecs(meta, id, kind);
   try {
     mod.api = (await fn(makeLab(mod), THREE, math, K.baseModule?.api ?? {})) ?? {};
   } catch (e) {
@@ -1125,6 +1422,10 @@ function prunePlots(keepOwners) {
 async function mount({ code, meta, revision, simId, mode = "replace", restore, reset }) {
   K.mountStart = performance.now();
   K.interactiveSent = false;
+  // e. a different experiment starts clean (state from another experiment must not leak in)
+  if (simId && simId !== K.simId && mode !== "extend" && !restore && K.simId) { K.state = {}; K.time = 0; K.history = {}; K.lastHistory = {}; }
+  if (simId !== K.simId && !restore) { K.lockAssembly = true; K.assembled.clear(); K.assembledLook.clear(); }
+  K.ptrSeq.clear();
   if (simId) K.simId = simId;
   K.revision = revision ?? K.revision + 1;
   if (mode === "extend") {
@@ -1133,6 +1434,7 @@ async function mount({ code, meta, revision, simId, mode = "replace", restore, r
       const mod = await runModule(code, meta, "ext");
       current = K.baseModule ?? mod;
       emit("module-mounted", { payload: { mode, moduleId: mod.id, params: K.specs, measurements: K.mspecs, ms: performance.now() - K.mountStart } });
+      setTimeout(reconcileBindings, 400);
     } catch (e) { emit("runtime-error", { payload: { ...errInfo(e, e.__stage ?? "init"), mode, rolledBack: true } }); }
     return;
   }
@@ -1152,10 +1454,14 @@ async function mount({ code, meta, revision, simId, mode = "replace", restore, r
     prunePlots(new Set([mod.id]));
     for (const id of Object.keys(K.specs)) if (String(K.specs[id].owner).startsWith("stale:")) { delete K.specs[id]; delete K.params[id]; }
     emit("module-mounted", { payload: { mode, moduleId: mod.id, params: K.specs, values: K.params, measurements: K.mspecs, ms: performance.now() - K.mountStart } });
+    for (const ms of [400, 2500]) setTimeout(reconcileBindings, ms);
     if (!restore && K.framedSim !== K.simId) {
       // first mount of a new experiment: make sure what was built is actually in view
       K.framedSim = K.simId; K.userMovedCamera = false;
       for (const ms of [900, 3200]) setTimeout(() => { if (!K.userMovedCamera) fitView(); }, ms);
+      const sim = K.simId;
+      setTimeout(() => { if (K.simId !== sim) return; K.poseT0 = new Map(); for (const e of K.objects.values()) if (!e.meta.isPart && e.obj?.isObject3D) { e.obj.updateWorldMatrix(true, false); const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); e.obj.matrixWorld.decompose(pos, q, sc); K.poseT0.set(e.id, { pos, q }); } }, 1200);
+      setTimeout(() => { if (K.simId === sim) { try { emit("layout", { payload: layoutReport() }); } catch (e) { emit("log", { payload: "layout report failed: " + e.message }); } } }, 4200);
     }
   } catch (e) {
     const info = errInfo(e, e.__stage ?? "init");
@@ -1165,6 +1471,580 @@ async function mount({ code, meta, revision, simId, mode = "replace", restore, r
     }
     emit("runtime-error", { payload: { ...info, mode, rolledBack } });
   }
+}
+
+
+// ------------------------------------------------------------------ universal interaction engine
+// One input path for mouse, webcam hands (host-tracked, coordinates only) and printed cards.
+// The host owns the camera and detection; the sandbox owns hit testing, binding, simulation and measurement.
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const arr3 = (v) => [round(v.x), round(v.y), round(v.z)];
+function toNdc(cx, cy) {
+  const r = K.three.renderer.domElement.getBoundingClientRect();
+  return [((cx - r.left) / Math.max(1, r.width)) * 2 - 1, -((cy - r.top) / Math.max(1, r.height)) * 2 + 1];
+}
+/** A point ON the object's surface nearest its bounding-box centre (arches/tubes have empty centres). */
+function surfacePoint(obj) {
+  const ctr = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+  let best = null, bd = Infinity; const v = new THREE.Vector3();
+  obj.updateWorldMatrix(true, true);
+  obj.traverse((m) => {
+    const pos = m.isMesh && m.visible && m.geometry?.attributes?.position; if (!pos) return;
+    const step = Math.max(1, Math.floor(pos.count / 1500));
+    for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = v.distanceToSquared(ctr); if (d < bd) { bd = d; best = v.clone(); } }
+  });
+  return best ?? ctr;
+}
+function visibleChain(o) { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; }
+function autoRegister(top, hitObj) {
+  const roots = K.modules.map((m) => m.root).filter(Boolean);
+  const id = "auto:" + top.uuid.slice(0, 6);
+  if (!K.objects.has(id)) {
+    const nm = top.name || top.userData.assetId || top.userData.specimen || hitObj?.name || (top.isPoints ? "Particle system" : top.geometry?.type?.replace("Geometry", "") || "Object");
+    const owner = K.modules.find((m) => m.root && m.root === top.parent)?.id ?? (roots.length ? K.modules[0].id : undefined);
+    register(id, top, { name: humanize(nm), role: top.userData.description || (top.isPoints ? "particle visualisation" : "scene object"), description: top.userData.license ? `Asset: ${top.userData.assetId} (${top.userData.license})` : "", owner, props: () => { const b = new THREE.Box3().setFromObject(top); const z = b.getSize(new THREE.Vector3()); return { x: top.position.x, y: top.position.y, z: top.position.z, width: z.x, height: z.y, depth: z.z }; } });
+  }
+  return id;
+}
+/** Shared picking for mouse, hands and keyboard-free selection: nearest registered descendant along the hit ancestry. */
+function pickObject(ndc, opts = {}) {
+  const T = K.three; if (!T || !ndc || !fin(ndc[0]) || !fin(ndc[1])) return null;
+  T.ray.setFromCamera(new THREE.Vector2(ndc[0], ndc[1]), T.camera);
+  const roots = K.modules.map((m) => m.root).filter(Boolean);
+  const hits = T.ray.intersectObjects(roots, true).filter((h) => !h.object.isCSS2DObject && !h.object.userData.kernel && visibleChain(h.object));
+  if (!hits.length) return null;
+  const allowParts = opts.parts ?? (K.partPick || K.mode === "dissect");
+  // nearest REGISTERED object along the ray wins (unregistered glass/walls in front do not block it)
+  for (const hh of hits) for (let o = hh.object; o; o = o.parent) {
+    const id = o.userData.labId; const e = id && K.objects.get(id);
+    if (e && e.obj === o) { if (e.meta.isPart && !allowParts) continue; return { id, entry: e, hit: hh, point: hh.point.clone() }; }
+  }
+  const h = hits[0];
+  if (!opts.autoRegister) return null; // hover never registers new objects
+  let top = h.object; while (top.parent && !roots.includes(top.parent)) top = top.parent;
+  autoRegister(top, h.object);
+  return pickObject(ndc, { ...opts, autoRegister: false });
+}
+function lineage(id) {
+  const out = []; const seen = new Set();
+  const push = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
+  push(id); const e = K.objects.get(id); push(e?.meta.parent);
+  for (let o = e?.obj?.parent; o; o = o.parent) if (o.userData?.labId) push(o.userData.labId);
+  return out;
+}
+function implicitBindings() {
+  const out = [];
+  for (const [hid, h] of K.handlers) if (h.target) out.push({ id: hid, target: String(h.target), gesture: h.gesture || "drag", effect: "custom", handler: hid, axis: h.axis, implicit: true });
+  return out;
+}
+function findBinding(ids, gestures) {
+  const all = [...K.interactions, ...implicitBindings()];
+  for (const id of ids) for (const b of all) if (b.target === id && gestures.includes(b.gesture) && bindingUsable(b)) return b;
+  // a custom handler bound for drag also receives span gestures (onSpan)
+  if (gestures.includes("span")) for (const id of ids) for (const b of all) if (b.target === id && b.effect === "custom" && bindingUsable(b) && K.handlers.get(b.handler)?.cb.onSpan) return { ...b, gesture: "span" };
+  return null;
+}
+function bindingUsable(b) {
+  if (b.effect === "set-param") return !!K.specs[b.param];
+  if (b.effect === "custom") return !!K.handlers.get(b.handler);
+  return true;
+}
+function bindingReport() {
+  const active = [], unresolved = [];
+  for (const b of [...K.interactions, ...implicitBindings()]) {
+    const why = !K.objects.has(b.target) ? `target "${b.target}" is not registered` : b.effect === "set-param" && !K.specs[b.param] ? `parameter "${b.param}" unknown` : b.effect === "custom" && !K.handlers.get(b.handler) ? `handler "${b.handler}" not defined with lab.interact` : null;
+    (why ? unresolved : active).push({ id: b.id, target: b.target, gesture: b.gesture, effect: b.effect, param: b.param, implicit: b.implicit || undefined, ...(why ? { reason: why } : {}) });
+  }
+  return { active, unresolved };
+}
+function reconcileBindings() { emit("interaction", { key: "bindings", payload: { phase: "bindings", ...bindingReport() } }); }
+function mouseCanGrab(pk) {
+  if (!pk?.id) return false;
+  if (K.mode === "dissect" || K.mouseGrab) return true;
+  return !!findBinding(lineage(pk.id), ["drag"]);
+}
+function recordOrig(pid) {
+  const e = K.objects.get(pid); if (!e?.meta.isPart || K.orig.has(pid)) return;
+  const n = e.obj;
+  const o = { position: n.position.clone(), quaternion: n.quaternion.clone(), scale: n.scale.clone(), visible: n.visible };
+  // explode direction: from the assembly centre to this part's centre, expressed in the part's parent space
+  const asm = K.objects.get(e.meta.parent)?.obj;
+  if (asm && n.parent) {
+    asm.updateWorldMatrix(true, true);
+    const ab = new THREE.Box3().setFromObject(asm); const ac = ab.getCenter(new THREE.Vector3()); const ar = ab.getBoundingSphere(new THREE.Sphere()).radius;
+    const pc = new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
+    const dirW = pc.sub(ac); if (dirW.lengthSq() < 1e-12) dirW.set(0, 1, 0);
+    dirW.normalize().multiplyScalar(ar * 0.55);
+    const inv = new THREE.Matrix4().copy(n.parent.matrixWorld).invert();
+    o.explodeDir = dirW.transformDirection ? dirW.clone().applyMatrix4(new THREE.Matrix4().extractRotation(inv)) : dirW;
+    // account for parent scale so the visible offset is ~0.55 assembly radii per unit factor
+    const ps = new THREE.Vector3(); n.parent.getWorldScale(ps);
+    o.explodeDir.set(o.explodeDir.x / (ps.x || 1), o.explodeDir.y / (ps.y || 1), o.explodeDir.z / (ps.z || 1));
+  }
+  K.orig.set(pid, o);
+}
+function partsOf(aid) { return [...K.objects.values()].filter((e) => e.meta.isPart && e.meta.parent === aid); }
+function applyExplode(aid, f) {
+  f = Math.max(0, Math.min(3, Number(f) || 0));
+  for (const e of partsOf(aid)) { recordOrig(e.id); layerOf(e.id); }
+  if (f === 0) K.explode.delete(aid); else K.explode.set(aid, f);
+  return f;
+}
+// ---- presentation layer: user moves/zooms/rotations survive whatever the generated loop writes.
+// Removed (exactly) before lab.loop, re-applied after it; hit-testing between frames sees the displayed pose.
+const layers = new Map(); // object id -> { dp: Vector3 (parent-local), s: number, q: Quaternion, applied?: {base, shown} }
+const layerOf = (id) => { let L = layers.get(id); if (!L) { L = { dp: new THREE.Vector3(), s: 1, q: new THREE.Quaternion() }; layers.set(id, L); } return L; };
+function layerOffset(id, L) {
+  const e = K.objects.get(id); const off = L.dp.clone();
+  if (e?.meta.isPart) { const f = K.explode.get(e.meta.parent) ?? 0; if (f) { recordOrig(id); const o = K.orig.get(id); if (o?.explodeDir) off.addScaledVector(o.explodeDir, f); } }
+  return off;
+}
+function removeLayers() {
+  for (const [id, L] of layers) {
+    const n = K.objects.get(id)?.obj; const a = L.applied; L.applied = null;
+    if (!n || !a) continue;
+    // only undo what we did: if other code moved the object since, keep its write as the new base
+    if (n.position.equals(a.shown.p)) n.position.copy(a.base.p);
+    if (n.quaternion.equals(a.shown.q)) n.quaternion.copy(a.base.q);
+    if (n.scale.equals(a.shown.s)) n.scale.copy(a.base.s);
+  }
+}
+function applyLayers() {
+  for (const [id, L] of layers) {
+    const n = K.objects.get(id)?.obj; if (!n) { layers.delete(id); continue; }
+    const off = layerOffset(id, L);
+    if (off.lengthSq() === 0 && L.s === 1 && L.q.equals(_qI)) { L.applied = null; continue; }
+    const base = { p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone() };
+    n.position.add(off); n.quaternion.premultiply(L.q); n.scale.multiplyScalar(L.s);
+    L.applied = { base, shown: { p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone() } };
+  }
+}
+const _qI = new THREE.Quaternion();
+const isMoved = (id) => { const L = layers.get(id); return !!L && (L.dp.lengthSq() > 1e-12 || L.s !== 1 || !L.q.equals(_qI)); };
+function clearLayer(id) { const L = layers.get(id); if (!L) return; L.dp.set(0, 0, 0); L.s = 1; L.q.identity(); }
+
+// smooth explode toward a target (damped like Human Atlas app/scene.tsx, MIT © 2026 ashemag)
+const explodeTarget = new Map();
+function dampExplode(dt) {
+  for (const [aid, tgt] of explodeTarget) {
+    if (!K.objects.has(aid)) { explodeTarget.delete(aid); continue; }
+    const cur = K.explode.get(aid) ?? 0;
+    const next = Math.abs(tgt - cur) < 1e-3 ? tgt : THREE.MathUtils.damp(cur, tgt, 8, Math.max(dt, 1 / 120));
+    applyExplode(aid, next);
+    if (next === tgt) { explodeTarget.delete(aid); objectsChanged(); }
+  }
+}
+function restorePart(pid) { clearLayer(pid); }
+function reassemble(aid) {
+  for (const e of aid ? partsOf(aid) : [...K.objects.values()].filter((x) => x.meta.isPart)) restorePart(e.id);
+  if (aid) { K.explode.delete(aid); explodeTarget.delete(aid); } else { K.explode.clear(); explodeTarget.clear(); }
+  K.undo = aid ? K.undo.filter((u) => K.objects.get(u.id)?.meta.parent !== aid) : [];
+  if (aid) clearLayer(aid); else for (const id of layers.keys()) clearLayer(id); // model back in place, original size
+}
+function setHidden(id, hide) { const e = K.objects.get(id); if (!e?.obj?.isObject3D) return; if (hide) { if (e.obj.visible) { K.hidden.add(id); e.obj.visible = false; } } else { e.obj.visible = true; K.hidden.delete(id); } }
+function partOp(a = {}) {
+  const id = typeof a.id === "string" ? a.id : null;
+  if (id && !K.objects.has(id)) throw new Error(`unknown or stale object id "${id}"`);
+  switch (a.op) {
+    case "isolate": {
+      const e = K.objects.get(id); if (!e) throw new Error("isolate needs an object id");
+      const keep = new Set(lineage(id));
+      if (e.meta.isPart) { for (const p of partsOf(e.meta.parent)) setHidden(p.id, p.id !== id); }
+      else for (const o of K.objects.values()) if (!o.meta.isPart && !keep.has(o.id) && !lineage(o.id).includes(id)) setHidden(o.id, true);
+      setHidden(id, false); break;
+    }
+    case "show-all": for (const h of [...K.hidden]) setHidden(h, false); break;
+    case "hide": setHidden(id, true); break;
+    case "explode": { const aid = K.objects.get(id)?.meta.isPart ? K.objects.get(id).meta.parent : id; if (a.instant) applyExplode(aid, a.factor); else explodeTarget.set(aid, Math.max(0, Math.min(3, Number(a.factor) || 0))); break; }
+    case "reassemble": reassemble(id ? (K.objects.get(id).meta.isPart ? K.objects.get(id).meta.parent : id) : null); break;
+    case "undo": { const u = K.undo.pop(); if (u && K.objects.has(u.id)) { const L = layerOf(u.id); L.dp.fromArray(u.dp); L.s = u.s; L.q.fromArray(u.q); } break; }
+    case "flow": {
+      const e = K.objects.get(id); if (!e?.obj?.userData?.flows) throw new Error("this object has no flow paths");
+      const cur = K.flowOverlay.get(id);
+      if (a.on === false || (a.on === undefined && cur)) { cur?.forEach((h) => h.remove()); K.flowOverlay.delete(id); }
+      else if (!cur) { const prev = current; current = K.modules.find((m) => m.id === e.owner) ?? current; K.flowOverlay.set(id, assetFlows(e.obj, { bpm: fin(a.bpm) ? a.bpm : 72 })); current = prev; }
+      if (fin(a.bpm)) K.flowOverlay.get(id)?.forEach((h) => (h.bpm = a.bpm));
+      break;
+    }
+    case "transform": {
+      const e = K.objects.get(id); if (!e) throw new Error("transform needs an object id");
+      const L = layerOf(id); K.undo.push({ id, dp: L.dp.toArray(), s: L.s, q: L.q.toArray() });
+      if (fin(a.scale)) L.s = Math.min(6, Math.max(0.15, L.s * a.scale));
+      if (fin(a.rotate)) { const pq = new THREE.Quaternion(); e.obj.parent?.getWorldQuaternion(pq); const ax = new THREE.Vector3(0, 1, 0).applyQuaternion(pq.clone().invert()); L.q.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, a.rotate)); }
+      if (a.reset) clearLayer(id);
+      break;
+    }
+    case "reset": reassemble(null); for (const h of [...K.hidden]) setHidden(h, false); K.undo = []; break;
+    default: throw new Error("unknown part-op " + a.op);
+  }
+  objectsChanged();
+  return { op: a.op, id, undo: K.undo.length, explode: Object.fromEntries(K.explode) };
+}
+function setPassthrough(on) {
+  const T = K.three; if (!T || !!K.passthrough === !!on) return;
+  K.passthrough = !!on;
+  if (on) {
+    K._pt = { bg: T.scene.background, fog: T.scene.fog, grid: T.grid.visible, catcher: T.catcher.visible };
+    T.scene.background = null; T.scene.fog = null; T.renderer.setClearColor(0x000000, 0); T.grid.visible = false; T.catcher.visible = false;
+    document.body.style.background = "transparent"; document.documentElement.style.background = "transparent";
+    fitView({ force: true, margin: 1.05 }); // model large, right in front of you
+  } else {
+    const b = K._pt ?? {}; T.scene.background = new THREE.Color(PALETTES[K.theme].bg); T.scene.fog = b.fog ?? T.scene.fog; T.grid.visible = b.grid ?? true; T.catcher.visible = b.catcher ?? true;
+    document.body.style.background = ""; document.documentElement.style.background = "";
+  }
+}
+function setMode(a = {}) {
+  if (typeof a.passthrough === "boolean") setPassthrough(a.passthrough);
+  if (a.mode === "dissect" || a.unlockAssembly) K.lockAssembly = false;
+  if (a.mode === "interact" || a.mode === "dissect") { if (a.mode !== K.mode) for (const pid of [...K.caps.keys()]) pointerUp(pid, "cancel", undefined, "mode changed"); K.mode = a.mode; }
+  if (typeof a.mouseGrab === "boolean") K.mouseGrab = a.mouseGrab;
+  if (typeof a.partPick === "boolean") K.partPick = a.partPick;
+  objectsChanged();
+  return { mode: K.mode, mouseGrab: K.mouseGrab, partPick: K.partPick, passthrough: !!K.passthrough };
+}
+// ---- captures
+function camDir() { return K.three.camera.getWorldDirection(new THREE.Vector3()); }
+function planeFor(axis, p0) {
+  const d = camDir();
+  const A = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+  let n;
+  if (axis === "xy") n = new THREE.Vector3(0, 0, 1); else if (axis === "xz") n = new THREE.Vector3(0, 1, 0); else if (axis === "yz") n = new THREE.Vector3(1, 0, 0);
+  else if (A[axis]) { const ax = new THREE.Vector3(...A[axis]); n = d.clone().addScaledVector(ax, -d.dot(ax)); if (n.lengthSq() < 1e-6) n = new THREE.Vector3(0, 1, 0); n.normalize(); }
+  else n = d.clone();
+  return new THREE.Plane().setFromNormalAndCoplanarPoint(n, p0);
+}
+function rayPoint(ndc, plane) {
+  const T = K.three; T.ray.setFromCamera(new THREE.Vector2(ndc[0], ndc[1]), T.camera);
+  return T.ray.ray.intersectPlane(plane, new THREE.Vector3());
+}
+function constrain(cap, w) {
+  const ax = cap.axis; if (!ax || ax === "view" || ax.length === 2) return w;
+  const d = w.clone().sub(cap.startWorld); const keep = { x: ax === "x", y: ax === "y", z: ax === "z" };
+  return cap.startWorld.clone().set(cap.startWorld.x + (keep.x ? d.x : 0), cap.startWorld.y + (keep.y ? d.y : 0), cap.startWorld.z + (keep.z ? d.z : 0));
+}
+function moduleRootOf(obj) { for (let o = obj; o; o = o.parent) if (K.modules.some((m) => m.root === o)) return o; return null; }
+function toRootLocal(cap, w) { const r = moduleRootOf(cap.obj); return r ? r.worldToLocal(w.clone()) : w.clone(); }
+function aspect() { const r = stage.getBoundingClientRect(); return r.width / Math.max(1, r.height); }
+function spanOf(a, b) {
+  if (a.ndc && b.ndc) return Math.hypot((a.ndc[0] - b.ndc[0]) * aspect(), a.ndc[1] - b.ndc[1]) / 2;
+  if (a.desired && b.desired) return a.desired.distanceTo(b.desired);
+  return 0;
+}
+function angleOf(a, b) { return a.ndc && b.ndc ? Math.atan2(b.ndc[1] - a.ndc[1], (b.ndc[0] - a.ndc[0]) * aspect()) : 0; }
+const MIN_SPAN = 0.02;
+function snapParam(spec, v) {
+  if (!fin(v)) return K.params[spec.id];
+  const st = spec.step || 0; let x = st > 0 ? spec.min + Math.round((v - spec.min) / st) * st : v;
+  if (spec.kind === "integer" || spec.kind === "toggle") x = Math.round(x);
+  return Number(Math.min(spec.max, Math.max(spec.min, x)).toPrecision(12));
+}
+const gp = new Map(); // param id -> {v, last, pending, extra}
+function setParamGesture(id, v, final, extra = {}) {
+  const s = K.specs[id]; if (!s) return;
+  const g = gp.get(id) ?? { last: 0 }; gp.set(id, g);
+  const now = performance.now();
+  if (!final && K.params[id] === v) return;
+  if (final || now - g.last >= 90) { g.last = now; g.pending = null; setParam(id, v, extra.origin || "gesture", undefined, { final: !!final, ...extra }); }
+  else g.pending = { v, extra };
+}
+function flushGestureParams(now) { for (const [id, g] of gp) if (g.pending && now - g.last >= 90) { const p = g.pending; g.pending = null; g.last = now; setParam(id, p.v, p.extra.origin || "gesture", undefined, { final: false, ...p.extra }); } }
+const VEL_WINDOW = 200; // ms of motion used for the throw / swing velocity
+function trackVelocity(cap, now = performance.now()) {
+  const h = (cap.hist ||= []);
+  h.push([now, toRootLocal(cap, cap.desired ?? cap.startWorld)]);
+  while (h.length > 2 && now - h[0][0] > VEL_WINDOW) h.shift();
+}
+function velocityOf(cap, now = performance.now()) {
+  const h = (cap.hist ?? []).filter(([t]) => now - t <= VEL_WINDOW);
+  if (h.length < 2) return [0, 0, 0];
+  const [t0, p0] = h[0], [t1, p1] = h[h.length - 1];
+  const dt = (t1 - t0) / 1000; if (dt < 0.02) return [0, 0, 0];
+  const k = 1 / (dt * Math.max(0.05, K.speed)); // real seconds → simulation seconds
+  return [round((p1.x - p0.x) * k), round((p1.y - p0.y) * k), round((p1.z - p0.z) * k)];
+}
+function capEvent(cap, extra = {}) {
+  const w = cap.desired ?? cap.startWorld;
+  const velocity = velocityOf(cap);
+  return { id: cap.id, pointer: cap.pid, source: cap.source, point: arr3(toRootLocal(cap, w)), start: arr3(toRootLocal(cap, cap.startWorld)), delta: arr3(w.clone().sub(cap.startWorld)), velocity, speed: round(Math.hypot(...velocity)), ...extra };
+}
+function pointerDown(pid, ndc, o0 = {}) {
+  let o = o0;
+  const T = K.three; if (!T) return { ok: false, reason: "no 3D scene to grab" };
+  if (K.caps.has(pid)) pointerUp(pid, "cancel", undefined, "re-grab");
+  let pk = o.pick ?? (o.targetId ? null : pickObject(ndc, { autoRegister: true }));
+  let id = o.targetId ?? pk?.id;
+  // second pinch on empty space while one hand holds something → both hands work that object (zoom/rotate)
+  const lone = [...K.caps.values()].filter((c) => !c.pair);
+  if (!id && lone.length === 1 && o.source !== "card") { id = lone[0].id; pk = null; o = { ...o, joinCap: lone[0] }; }
+  if (!id && ndc && o.source !== "card") return viewDown(pid, ndc, o.source || "hand");
+  if (!id || !K.objects.has(id)) return { ok: false, reason: "nothing under the pointer" };
+  const entry = K.objects.get(id);
+  select(id, o.source === "card" ? "card" : o.source === "mouse" ? "scene" : "gesture");
+  const lin = lineage(id);
+  // second pointer on an object already held → two-hand span / twist
+  let kind = "move", binding = null, obj = entry.obj, handler = null;
+  if (o.joinCap) { obj = o.joinCap.obj; kind = o.joinCap.kind; }
+  else if (K.mode === "dissect" && entry.meta.isPart) kind = "part";
+  else if (K.mode === "dissect" && entry.obj?.userData?.partNodes?.length) kind = "assembly";
+  else {
+    if (entry.meta.isPart) { const root = K.objects.get(entry.meta.parent); if (root) obj = root.obj; } // normal mode: a part moves its whole organ
+    binding = findBinding(lin, ["drag", "tap"]);
+    if (binding?.effect === "custom") { kind = "custom"; handler = K.handlers.get(binding.handler); }
+    else if (binding?.effect === "set-param") kind = "param-drag";
+    else if (binding?.effect === "select" || binding?.gesture === "tap") kind = "select";
+    else if (binding?.effect === "move") kind = "move";
+  }
+  // second pointer on an object already held (same moved object) → two-hand span / twist
+  const mate = [...K.caps.values()].find((c) => (c.id === id || c.obj === obj) && !c.pair);
+  const p0 = pk?.point ?? (o.worldPoint ? new THREE.Vector3(...o.worldPoint) : o.joinCap && ndc ? (rayPoint(ndc, o.joinCap.plane) ?? obj.getWorldPosition(new THREE.Vector3())) : obj.getWorldPosition(new THREE.Vector3()));
+  const startWorld = obj.getWorldPosition(new THREE.Vector3());
+  const axis = binding?.axis ?? (kind === "param-drag" ? "x" : "view");
+  const layerId = obj.userData?.labId ?? id;
+  const cap = { pid, id, entry, obj, kind, binding, handler, axis, layerId, source: o.source || "hand", owner: entry.owner, rootId: entry.meta.parent ?? id,
+    plane: planeFor(axis === "x" || axis === "y" || axis === "z" ? axis : axis, p0), offset: startWorld.clone().sub(p0), startWorld, desired: startWorld.clone(), ndc, lastInput: performance.now(), t0: performance.now(), dirty: true,
+    startValue: binding?.param ? K.params[binding.param] : undefined };
+  if (kind === "part" || kind === "move" || kind === "assembly") { if (kind === "part") recordOrig(layerId); const L = layerOf(layerId); K.undo.push({ id: layerId, dp: L.dp.toArray(), s: L.s, q: L.q.toArray() }); if (K.undo.length > 50) K.undo.shift(); }
+  if (kind === "custom") handler.cb.onGrab?.(capEvent(cap));
+  K.caps.set(pid, cap);
+  if (mate) formPair(mate, cap, lineage(mate.id).concat(lin));
+  if (!K.ar?.on) T.controls.enabled = false; // camera locked while anything is held
+  emit("interaction", { origin: cap.source === "card" ? "card" : "gesture", key: id, payload: { phase: "grab", pointer: pid, kind: cap.pair ? cap.pair.kind : kind, binding: (cap.pair?.binding ?? binding)?.id, param: (cap.pair?.binding ?? binding)?.param, name: entry.meta.name } });
+  return { ok: true, target: id, name: entry.meta.name, kind: cap.pair ? cap.pair.kind : kind };
+}
+function viewDown(pid, ndc, source) {
+  const T = K.three; if (K.ar?.on) return { ok: false, reason: "view is fixed in AR" };
+  const mate = [...K.caps.values()].find((c) => c.kind === "view" && !c.pair);
+  const off = T.camera.position.clone().sub(T.controls.target);
+  const cap = { pid, id: null, kind: "view", source, ndc, startNdc: ndc, lastInput: performance.now(), t0: performance.now(), sph: new THREE.Spherical().setFromVector3(off), entry: { meta: { name: "view" } }, obj: null };
+  K.caps.set(pid, cap);
+  T.controls.enabled = false; K.userMovedCamera = true; K.camTween = null;
+  if (mate) { const pr = { a: mate, b: cap, kind: "view-zoom", startSpan: Math.max(MIN_SPAN, spanOf(mate, cap)), startAngle: angleOf(mate, cap), sph: new THREE.Spherical().setFromVector3(off) }; mate.pair = cap.pair = pr; }
+  emit("interaction", { origin: "gesture", key: null, payload: { phase: "grab", pointer: pid, kind: mate ? "view-zoom" : "view-rotate", name: mate ? "camera zoom" : "rotate view" } });
+  return { ok: true, target: null, name: mate ? "Zoom view" : "Rotate view", kind: mate ? "view-zoom" : "view-rotate" };
+}
+function applyView(cap) {
+  const T = K.three; const tgt = T.controls.target;
+  if (cap.pair?.kind === "view-zoom") {
+    const pr = cap.pair; const ratio = spanOf(pr.a, pr.b) / pr.startSpan; const dAng = angleOf(pr.a, pr.b) - pr.startAngle;
+    const s = pr.sph.clone(); s.radius = Math.min(T.controls.maxDistance || 500, Math.max(0.3, pr.sph.radius / Math.max(0.1, ratio))); s.theta = pr.sph.theta - dAng;
+    T.camera.position.copy(tgt).add(new THREE.Vector3().setFromSpherical(s)); T.camera.lookAt(tgt); return;
+  }
+  if (!cap.ndc || !cap.startNdc) return;
+  const s = cap.sph.clone(); s.theta = cap.sph.theta - (cap.ndc[0] - cap.startNdc[0]) * Math.PI; s.phi = Math.min(Math.PI - 0.05, Math.max(0.05, cap.sph.phi + (cap.ndc[1] - cap.startNdc[1]) * Math.PI * 0.6));
+  T.camera.position.copy(tgt).add(new THREE.Vector3().setFromSpherical(s)); T.camera.lookAt(tgt);
+}
+function formPair(a, b, lin) {
+  const sb = findBinding(lin, ["span", "twist"]);
+  let kind = "visual";
+  if (sb?.effect === "set-param") kind = "param-span";
+  else if (sb?.effect === "custom") kind = "custom-span";
+  // otherwise: two-hand ZOOM (span) + ROTATE (twist) + MOVE (midpoint) of the held object or part — visual only
+  const pair = { a, b, kind, binding: sb, gesture: sb?.gesture ?? "span", startSpan: Math.max(MIN_SPAN, spanOf(a, b)), startAngle: angleOf(a, b),
+    aid: a.obj?.userData?.labId, startValue: sb?.param ? K.params[sb.param] : undefined, startExplode: K.explode.get(a.obj?.userData?.labId) ?? 0,
+    startScale: a.obj.scale.clone(), startQuat: a.obj.quaternion.clone(), handler: sb?.effect === "custom" ? K.handlers.get(sb.handler) : null };
+  if (kind === "visual") { const L = layerOf(a.layerId); pair.L = L; pair.s0 = L.s; pair.q0 = L.q.clone(); pair.dp0 = L.dp.clone(); pair.mid0 = midWorld(a, b); }
+  a.pair = b.pair = pair;
+}
+function midWorld(a, b) {
+  if (a.ndc && b.ndc) return rayPoint([(a.ndc[0] + b.ndc[0]) / 2, (a.ndc[1] + b.ndc[1]) / 2], a.plane);
+  return a.desired && b.desired ? a.desired.clone().add(b.desired).multiplyScalar(0.5) : null;
+}
+function rebase(cap) {
+  cap.startWorld = cap.obj.getWorldPosition(new THREE.Vector3());
+  const p0 = cap.ndc ? rayPoint(cap.ndc, planeFor(cap.axis, cap.startWorld)) : null;
+  cap.plane = planeFor(cap.axis, p0 ?? cap.startWorld);
+  cap.offset = p0 ? cap.startWorld.clone().sub(p0) : new THREE.Vector3();
+  cap.desired = cap.startWorld.clone();
+  if (cap.binding?.param) cap.startValue = K.params[cap.binding.param];
+}
+function pointerMove(pid, ndc, worldPoint) {
+  const cap = K.caps.get(pid); if (!cap) return;
+  cap.lastInput = performance.now();
+  if (cap.kind === "view") { if (ndc) cap.ndc = ndc; return; }
+  if (worldPoint) { cap.ndc = null; const w = new THREE.Vector3(...worldPoint); if (!cap.cardInit) { cap.cardInit = true; cap.offset = cap.startWorld.clone().sub(w); } cap.desired = constrain(cap, w.add(cap.offset)); cap.dirty = true; return; }
+  if (!ndc) return;
+  cap.ndc = ndc;
+  const p = rayPoint(ndc, cap.plane); if (!p) return;
+  cap.desired = constrain(cap, p.add(cap.offset)); cap.dirty = true;
+}
+function parentLocal(obj, w) { return obj.parent ? obj.parent.worldToLocal(w.clone()) : w.clone(); }
+function applyCaptures(after) {
+  if (!K.caps.size) return;
+  const now = performance.now();
+  const pairsDone = new Set();
+  for (const [pid, cap] of [...K.caps]) {
+    if (cap.kind === "view") { if (!after && cap.source === "hand" && now - cap.lastInput > 1500) { pointerUp(pid, "cancel", undefined, "input timeout"); continue; } if (!after && (!cap.pair || cap.pair.a === cap)) applyView(cap); continue; }
+    if (!K.objects.has(cap.id)) { pointerUp(pid, "cancel", undefined, "object removed"); continue; }
+    if (!after && cap.source === "hand" && now - cap.lastInput > 1500) { pointerUp(pid, "cancel", undefined, "input timeout"); continue; }
+    const pr = cap.pair;
+    if (pr) {
+      if (pairsDone.has(pr)) continue; pairsDone.add(pr);
+      const ratio = spanOf(pr.a, pr.b) / pr.startSpan; const dAng = angleOf(pr.a, pr.b) - pr.startAngle;
+      if (after) continue;
+      if (pr.kind === "visual") {
+        const L = pr.L; L.s = Math.min(6, Math.max(0.15, pr.s0 * ratio));
+        // twist about the viewing axis, expressed in the object's parent space
+        const pq = new THREE.Quaternion(); pr.a.obj.parent?.getWorldQuaternion(pq);
+        const axis = camDir().negate().applyQuaternion(pq.clone().invert());
+        L.q.copy(new THREE.Quaternion().setFromAxisAngle(axis, dAng)).multiply(pr.q0);
+        const m = midWorld(pr.a, pr.b);
+        if (m && pr.mid0) { const o = pr.a.obj; const d = parentLocal(o, m).sub(parentLocal(o, pr.mid0)); L.dp.copy(pr.dp0).add(d); }
+        continue;
+      }
+      if (pr.kind === "explode") applyExplode(pr.aid, pr.startExplode + (ratio - 1) * 1.5);
+      else if (pr.kind === "param-span") {
+        const spec = K.specs[pr.binding.param]; if (!spec) continue;
+        let v;
+        if (pr.gesture === "twist") v = pr.startValue + (dAng / (2 * Math.PI)) * (spec.max - spec.min);
+        else if (spec.min >= 0 && pr.startValue > 0) v = pr.startValue * ratio; // positive scale: value ∝ hand span
+        else v = pr.startValue + (ratio - 1) * 0.5 * (spec.max - spec.min); // signed / zero-based: bounded additive
+        pr.value = snapParam(spec, v);
+        setParamGesture(spec.id, pr.value, false, { binding: pr.binding.id, pointer: `${pr.a.pid}+${pr.b.pid}`, gesture: pr.gesture });
+      } else if (pr.kind === "custom-span") pr.handler?.cb.onSpan?.({ id: pr.a.id, ratio, angle: dAng, startSpan: pr.startSpan });
+      continue;
+    }
+    if (cap.kind === "select") continue;
+    if (cap.kind === "custom") { if (!after && cap.dirty) { cap.dirty = false; trackVelocity(cap, now); cap.handler.cb.onDrag?.(capEvent(cap)); } continue; }
+    if (cap.kind === "param-drag") {
+      if (after || !cap.dirty) continue; cap.dirty = false;
+      const spec = K.specs[cap.binding.param]; if (!spec) continue;
+      const d = cap.desired.clone().sub(cap.startWorld); const ax = cap.axis === "y" ? d.y : cap.axis === "z" ? d.z : d.x;
+      const sens = fin(cap.binding.sensitivity) ? cap.binding.sensitivity : (spec.max - spec.min) / 4;
+      cap.value = snapParam(spec, cap.startValue + ax * sens);
+      setParamGesture(spec.id, cap.value, false, { binding: cap.binding.id, pointer: pid, gesture: "drag" });
+      continue;
+    }
+    // move / part / assembly: presentation layer (survives generated animation)
+    if (after || !cap.dirty) continue; cap.dirty = false;
+    const L = layerOf(cap.layerId); const n = cap.obj;
+    L.dp.copy(parentLocal(n, cap.desired).sub(n.position)); // n.position is the base pose here (layers removed)
+  }
+}
+function pointerUp(pid, phase = "up", ndc, reason) {
+  const cap = K.caps.get(pid); if (!cap) return { ok: false, reason: "no active grab" };
+  if (ndc) pointerMove(pid, ndc);
+  K.caps.delete(pid);
+  if (cap.kind === "view") {
+    const pr = cap.pair; if (pr) { const other = pr.a === cap ? pr.b : pr.a; other.pair = null; if (K.caps.has(other.pid)) { other.startNdc = other.ndc; other.sph = new THREE.Spherical().setFromVector3(K.three.camera.position.clone().sub(K.three.controls.target)); } }
+    if (!K.caps.size && !K.ar?.on) K.three.controls.enabled = true;
+    emit("interaction", { origin: "gesture", key: null, payload: { phase: phase === "up" ? "release" : "cancel", pointer: pid, kind: pr ? "view-zoom" : "view-rotate", visualOnly: true, name: "view" } });
+    return { ok: true, target: null, kind: "view" };
+  }
+  const T = K.three;
+  let value, param, kind = cap.kind;
+  const pr = cap.pair;
+  if (pr) {
+    kind = pr.kind; param = pr.binding?.param;
+    if (pr.kind === "param-span" && param && pr.value !== undefined) { value = pr.value; setParamGesture(param, value, true, { binding: pr.binding.id, gesture: pr.gesture, pointer: pid }); }
+    if (pr.kind === "visual") objectsChanged();
+    const other = pr.a === cap ? pr.b : pr.a; other.pair = null; if (K.caps.has(other.pid)) rebase(other); // remaining hand continues without a jump
+  } else if (cap.kind === "param-drag") { param = cap.binding.param; value = cap.value ?? K.params[param]; setParamGesture(param, value, true, { binding: cap.binding.id, gesture: "drag", pointer: pid }); }
+  else if (cap.kind === "custom") {
+    trackVelocity(cap);
+    const ev = capEvent(cap, { phase, reason });
+    if (phase === "cancel") ev.velocity = [0, 0, 0], ev.speed = 0; // lost tracking never throws
+    (phase === "cancel" && cap.handler.cb.onCancel ? cap.handler.cb.onCancel : cap.handler.cb.onRelease)?.(ev);
+    cap.releaseVelocity = ev.velocity;
+  }
+  if (!K.caps.size && T && !K.ar?.on) T.controls.enabled = true;
+  if (cap.kind === "part" || cap.kind === "move" || cap.kind === "assembly") objectsChanged();
+  const pos = cap.obj?.getWorldPosition ? arr3(toRootLocal(cap, cap.obj.getWorldPosition(new THREE.Vector3()))) : undefined;
+  const spec = param && K.specs[param];
+  emit("interaction", { origin: cap.source === "card" ? "card" : "gesture", key: cap.id, value, unit: spec?.unit, range: spec ? [spec.min, spec.max] : undefined, measurements: measurementsSnapshot(),
+    payload: { phase: phase === "up" ? "release" : "cancel", pointer: pid, kind, binding: (pr?.binding ?? cap.binding)?.id, param, velocity: cap.releaseVelocity, position: pos, visualOnly: kind === "visual" || kind === "move" || kind === "assembly" || kind === "part" || undefined, reason, name: cap.entry.meta.name, heldMs: Math.round(performance.now() - cap.t0) } });
+  return { ok: true, target: cap.id, kind, value };
+}
+const PID_RE = /^[A-Za-z0-9_-]{1,12}$/;
+function ptrOk(a) {
+  if (!PID_RE.test(String(a.id ?? ""))) return "bad pointer id";
+  if (a.revision != null && a.revision !== K.revision) return "stale revision";
+  const seq = Number(a.seq); const last = K.ptrSeq.get(a.id) ?? -1;
+  if (fin(seq)) { if (seq <= last) return "stale frame"; K.ptrSeq.set(a.id, seq); }
+  if (a.x != null && !(fin(a.x) && fin(a.y) && a.x > -0.25 && a.x < 1.25 && a.y > -0.25 && a.y < 1.25)) return "coordinates out of range";
+  return null;
+}
+const uvNdc = (a) => (a.x == null ? null : [2 * a.x - 1, 1 - 2 * a.y]);
+function onPointerEdge(a = {}) {
+  const bad = ptrOk(a);
+  if (bad) { if (bad === "stale revision" && K.caps.has(a.id)) pointerUp(a.id, "cancel", undefined, bad); return { ok: false, reason: bad }; }
+  if (a.phase === "down") {
+    if (a.target != null && !K.objects.has(String(a.target))) return { ok: false, reason: "unknown target" };
+    const wp = Array.isArray(a.world) && a.world.length === 3 && a.world.every(fin) ? a.world : a.source === "card" ? K.ar?.last?.[String(a.id).slice(4)] : undefined;
+    if (a.source === "card" && !wp) return { ok: false, reason: "card not visible" };
+    return pointerDown(a.id, uvNdc(a), { source: a.source === "card" ? "card" : a.source === "mouse" ? "mouse" : "hand", targetId: a.target != null ? String(a.target) : undefined, worldPoint: wp });
+  }
+  if (a.phase === "up" || a.phase === "cancel") { const r = pointerUp(a.id, a.phase, uvNdc(a), a.reason ? String(a.reason).slice(0, 60) : undefined); K.ptrSeq.delete(a.id); return r; }
+  return { ok: false, reason: "bad phase" };
+}
+let hoverT = new Map();
+function setHover(pid, id) {
+  const T = K.three; const h = K.hover.get(pid);
+  if ((h?.id ?? null) === (id ?? null)) return;
+  if (h?.helper) { T.scene.remove(h.helper); h.helper.geometry.dispose(); }
+  const o = id && K.objects.get(id)?.obj;
+  let helper = null;
+  if (o?.isObject3D && id !== K.selected) { helper = new THREE.BoxHelper(o, "#FFB454"); helper.material.transparent = true; helper.material.opacity = 0.55; T.scene.add(helper); }
+  if (id) K.hover.set(pid, { id, helper }); else K.hover.delete(pid);
+  emit("hover", { key: pid, payload: { id: id ?? null, name: id ? K.objects.get(id)?.meta.name : null } });
+}
+function onPointerFrame(a = {}) {
+  if (!K.three || a.revision != null && a.revision !== K.revision) return;
+  const live = new Set();
+  for (const p of Array.isArray(a.pointers) ? a.pointers.slice(0, 4) : []) {
+    if (ptrOk(p)) continue;
+    live.add(p.id);
+    const ndc = uvNdc(p);
+    if (K.caps.has(p.id)) { pointerMove(p.id, ndc); continue; }
+    const now = performance.now();
+    if (now - (hoverT.get(p.id) ?? 0) < 60) continue;
+    hoverT.set(p.id, now);
+    setHover(p.id, pickObject(ndc)?.id ?? null);
+  }
+  for (const pid of [...K.hover.keys()]) if (!live.has(pid) && pid !== "mouse") setHover(pid, null);
+}
+// ---- printed-card AR: host tracks cards (MindAR) and sends camera-space poses; objects follow through the same capture path
+function setAR(a = {}) {
+  const T = K.three; if (!T) return { on: false, reason: "this experiment has no 3D scene" };
+  if (a.on && !K.ar?.on) {
+    K.ar = { on: true, unit: fin(a.unit) && a.unit > 0 ? a.unit : 1, origin: null, binds: {}, lost: {}, prev: { pos: T.camera.position.clone(), quat: T.camera.quaternion.clone(), target: T.controls.target.clone(), fov: T.camera.fov, near: T.camera.near, far: T.camera.far, bg: T.scene.background, fog: T.scene.fog, grid: T.grid.visible, catcher: T.catcher.visible, playing: K.playing } };
+    T.scene.background = null; T.scene.fog = null; T.renderer.setClearColor(0x000000, 0); T.grid.visible = false; T.catcher.visible = false;
+    document.body.style.background = "transparent"; document.documentElement.style.background = "transparent";
+    T.controls.enabled = false; K.camTween = null;
+  }
+  if (K.ar?.on && a.on !== false) {
+    if (fin(a.fov)) { T.camera.position.set(0, 0, 0); T.camera.quaternion.identity(); T.camera.fov = a.fov; T.camera.near = fin(a.near) ? a.near : 10; T.camera.far = fin(a.far) ? a.far : 100000; T.camera.updateProjectionMatrix(); }
+    if (a.bind && typeof a.bind === "object") for (const k of ["0", "1"]) if (k in a.bind) { const v = a.bind[k]; if (v == null) delete K.ar.binds[k]; else if (K.objects.has(String(v))) K.ar.binds[k] = String(v); }
+    if (a.recenter) K.ar.origin = null;
+    return { on: true, binds: K.ar.binds };
+  }
+  if (a.on === false && K.ar?.on) {
+    for (const pid of [...K.caps.keys()]) if (pid.startsWith("card")) pointerUp(pid, "cancel", undefined, "AR closed");
+    const p = K.ar.prev;
+    T.camera.position.copy(p.pos); T.camera.quaternion.copy(p.quat); T.controls.target.copy(p.target); T.camera.fov = p.fov; T.camera.near = p.near; T.camera.far = p.far; T.camera.updateProjectionMatrix();
+    T.scene.background = new THREE.Color(PALETTES[K.theme].bg); T.scene.fog = p.fog; T.grid.visible = p.grid; T.catcher.visible = p.catcher; T.controls.enabled = true;
+    document.body.style.background = ""; document.documentElement.style.background = "";
+    for (const m of K.modules) if (m.root) { m.root.position.set(0, 0, 0); m.root.scale.setScalar(1); }
+    if (p.playing && !K.playing) K.playing = true;
+    K.ar = null;
+  }
+  return { on: false };
+}
+function onCardPoses(a = {}) {
+  const ar = K.ar; if (!ar?.on || !K.three) return;
+  const vis = [];
+  for (const p of Array.isArray(a.poses) ? a.poses.slice(0, 2) : []) {
+    const card = String(p?.card); if (card !== "0" && card !== "1") continue;
+    const m = Array.isArray(p.m) && p.m.length === 16 && p.m.every(fin) ? p.m : null;
+    const pid = "card" + card; const target = ar.binds[card];
+    if (!m) { if (!ar.lost[card] && K.caps.has(pid)) { ar.lost[card] = true; ar.pausedBy = (ar.pausedBy ?? 0) + 1; if (K.playing) { K.playing = false; ar.autoPaused = true; } emit("interaction", { origin: "card", key: target, payload: { phase: "card-lost", pointer: pid } }); } continue; }
+    const pos = new THREE.Vector3(m[12], m[13], m[14]);
+    vis.push(pos);
+    if (ar.lost[card]) { delete ar.lost[card]; if (!Object.keys(ar.lost).length && ar.autoPaused) { K.playing = true; ar.autoPaused = false; } emit("interaction", { origin: "card", key: target, payload: { phase: "card-found", pointer: pid } }); }
+    ar.last = ar.last || {}; ar.last[card] = pos.toArray();
+    if (K.caps.has(pid)) pointerMove(pid, null, pos.toArray());
+  }
+  if (!ar.origin && vis.length) { ar.origin = vis.reduce((s, v) => s.add(v), new THREE.Vector3()).multiplyScalar(1 / vis.length); }
+  if (ar.origin) for (const mo of K.modules) if (mo.root) { mo.root.position.copy(ar.origin); mo.root.scale.setScalar(ar.unit); }
 }
 
 // ------------------------------------------------------------------ snapshots
@@ -1225,6 +2105,20 @@ async function onCommand(c) {
       case "fit": return ack(true, { moved: fitView({ force: true }) });
       case "emphasize": emphasize(a.id, a.on !== false); return ack(true);
       case "asset-data": onAssetData(a); return ack(true);
+      case "pointer-move": return onPointerFrame(a); // latest-only, never acked (no promise per move)
+      case "card-pose": return onCardPoses(a);
+      case "pointer": return ack(true, onPointerEdge(a));
+      case "set-mode": return ack(true, setMode(a));
+      case "part-op": return ack(true, partOp(a));
+      case "layout": return ack(true, layoutReport());
+      case "list-objects": {
+        const out = { objects: objectList(), bindings: bindingReport(), mode: K.mode, held: [...K.caps.values()].map((c) => ({ pointer: c.pid, id: c.id, kind: c.pair ? c.pair.kind : c.kind })) };
+        // viewport position (0..1) of an object's bounding-box centre: lets keyboard UI / tests aim pointers at real parts
+        if (a.project && K.three) out.projected = [].concat(a.project).slice(0, 40).map((id) => { const o = K.objects.get(id)?.obj; if (!o?.isObject3D) return null; const c = surfacePoint(o).project(K.three.camera); return { id, x: round((c.x + 1) / 2), y: round((1 - c.y) / 2) }; });
+        if (a.matrices) out.matrices = Object.fromEntries([].concat(a.matrices).slice(0, 60).map((id) => { const o = K.objects.get(id)?.obj; if (!o?.isObject3D) return [id, null]; o.updateMatrix(); return [id, [...o.matrix.elements]]; }));
+        return ack(true, out);
+      }
+      case "ar": return ack(true, setAR(a));
       case "camera": if (K.three && a.position) { K.three.camera.position.fromArray(a.position); if (a.target) K.three.controls.target.fromArray(a.target); } return ack(true);
       default: return ack(false, "unknown command");
     }
@@ -1240,13 +2134,33 @@ function rafLoop(now) { requestAnimationFrame(rafLoop); frame(now); }
 setInterval(() => { const now = performance.now(); if (now - lastTickAt > 400) frame(now); }, 250);
 function frame(now) {
   lastTickAt = now;
-  const realDt = Math.min(0.05, (now - lastT) / 1000);
-  lastT = now;
+  const realDt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));
+  lastT = Math.max(lastT, now);
   const t0 = performance.now();
   const dt = K.playing ? realDt * K.speed : 0;
   if (K.playing) K.time += dt;
+  removeLayers();
+  applyCaptures(false); // input → simulation state BEFORE lab.loop so animation cannot overwrite a grab
   for (const mod of K.modules) if (!mod.faulted) for (const fn of mod.loops) fn(dt, K.time, realDt);
+  applyCaptures(true); // re-assert pure visual moves after the module's loop
+  if (K.lockAssembly) for (const [pid, p0] of K.assembled) {
+    // organs are presented whole and in the colour key until the learner chooses otherwise
+    const n = K.objects.get(pid)?.obj; if (!n) continue;
+    if (!n.position.equals(p0)) n.position.copy(p0);
+    if (!n.visible && !K.hidden.has(pid)) n.visible = true;
+    const L = K.assembledLook.get(pid);
+    if (L?.material) {
+      if (n.material !== L.material) n.material = L.material;
+      const m = n.material;
+      if (L.color !== undefined && m.color?.getHex() !== L.color) m.color.setHex(L.color);
+      if (L.opacity !== undefined && m.opacity !== L.opacity) { m.opacity = L.opacity; m.transparent = L.transparent; m.needsUpdate = true; }
+    }
+  }
+  flushGestureParams(now);
+  if (explodeTarget.size) dampExplode(realDt);
+  applyLayers();
   for (const mod of K.modules) for (const p of mod.particles) p.tick(K.time);
+  for (const g of K.flows) if (g.parent) { try { g.userData.tick(K.playing ? realDt * K.speed : 0); } catch (e) { K.flows.delete(g); emit("log", { payload: "flow overlay stopped: " + e.message }); } }
   const T = K.three;
   if (T) {
     if (K.camTween) {
@@ -1261,8 +2175,9 @@ function frame(now) {
     let ef = 1;
     if (K.emph?.obj) { const ph = (now - K.emph.t0) / 1000; ef = 1 + 0.14 * Math.pow(Math.sin(ph * Math.PI * 1.2), 2); K.emph.obj.scale.multiplyScalar(ef); }
     T.highlight?.update();
-    T.controls.update();
-    T.composer.render();
+    for (const h of K.hover.values()) h.helper?.update();
+    if (!K.ar?.on) T.controls.update();
+    if (K.ar?.on || K.passthrough) T.renderer.render(T.scene, T.camera); else T.composer.render();
     if (ef !== 1) K.emph.obj.scale.divideScalar(ef);
     T.labels.render(T.scene, T.camera);
   }

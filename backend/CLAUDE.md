@@ -34,6 +34,8 @@ Code = body of `async (lab, THREE, math, app) => {}`. Runtime API documented in 
 - `npm run dev` (predev rebuilds the runtime bundle) · `npm run build` · `npm run typecheck`
 - After editing `runtime-src/*` run `node scripts/vendor.mjs`.
 - `node scripts/bench-gen.mjs "prompt"` — real generation latency.
+- `npm test` (frame parser + gesture engine) · `node tests/hands.e2e.mjs` with the dev server running (fixtures + synthetic input; pass Chrome path as 2nd arg if Playwright has no browser).
+- Hands/AR: host-only (`src/lib/hands/*`, `src/lib/ar/cards.ts`); sandbox gets only pointer coords/poses (`pointer`, `pointer-move`, `card-pose`). Generic kernel engine: `pickObject`, captures, `lab.interact`, parts `<id>/<part>`, `part-op`, `set-mode`, `ar`.
 - Dev hook (development only): `window.__NEUROLAB_DEV__` (`mountFixture`, `host()`, `store`, `orch`); `node tests/fixtures/snippet.cjs` prints a mount snippet.
 
 ## Assets & narration

@@ -19,6 +19,11 @@ await build({
   logLevel: "warning",
 });
 cpSync(join(root, "node_modules", "mathlive", "fonts"), join(root, "public", "mathlive", "fonts"), { recursive: true });
+// MediaPipe Tasks Vision WASM (host-only hand tracking; never inlined into the sandbox bundle).
+// The model file is fetched separately: node scripts/fetch-mediapipe.mjs
+try {
+  cpSync(join(root, "node_modules", "@mediapipe", "tasks-vision", "wasm"), join(root, "public", "vendor", "mediapipe", "wasm"), { recursive: true });
+} catch (e) { console.warn("[vendor] @mediapipe/tasks-vision not installed — hand tracking disabled until `npm install`"); }
 
 // Emit the specimen list (names + descriptions only) for the server-side prompt catalog.
 const cacheDir = join(root, "node_modules", ".cache", "neurolab");

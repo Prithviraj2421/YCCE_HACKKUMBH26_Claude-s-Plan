@@ -3,6 +3,9 @@ import { getModelChain, configErrorResponse, redact, type Role } from "./llm";
 import { withCatalog } from "./assets";
 
 const FIRST_TOKEN_MS = Number(process.env.AI_FIRST_TOKEN_TIMEOUT_MS || 20000);
+// Generation must be interactive in ≤ 15 s: a slow-starting model gets a parallel "hedge" on the next model in the chain
+const HEDGE_MS = Number(process.env.AI_HEDGE_MS || 3500);
+const GEN_FIRST_TOKEN_MS = Number(process.env.AI_GENERATION_FIRST_TOKEN_MS || 7000);
 
 /** Reasoning ("thinking") effort per role — the biggest latency lever on Gemini 3.x. */
 function providerOptions(m: { provider: string; id?: string; offload?: boolean }, role: Role) {
@@ -29,15 +32,62 @@ export function streamModel(role: Role, system: string, messages: ModelMessage[]
   try { chain = getModelChain(role); } catch (e) { return configErrorResponse(e); }
   system = withCatalog(system);
   const enc = new TextEncoder();
+  const firstTokenMs = role === "generation" ? Math.min(FIRST_TOKEN_MS, GEN_FIRST_TOKEN_MS) : FIRST_TOKEN_MS;
+  const open = (m: (typeof chain)[number]) => {
+    const ac = new AbortController();
+    let err: unknown = null;
+    const result = streamText({
+      abortSignal: ac.signal, model: m.model, system,
+      ...(typeof messages === "string" ? { prompt: messages } : { messages }),
+      maxOutputTokens: opts.maxOutputTokens ?? 8000, temperature: opts.temperature ?? 0.4, maxRetries: 0,
+      providerOptions: providerOptions(m, role) as any,
+      onError: ({ error }) => { err = error; },
+    });
+    const it = result.textStream[Symbol.asyncIterator]();
+    const first = it.next().then((r) => { if (r.done) throw err ?? new Error("empty response"); return r.value; });
+    first.catch(() => {}); // a cancelled hedge must never surface as an unhandled rejection
+    const finish = Promise.resolve(result.finishReason).catch(() => undefined);
+    return { m, ac, it, first, finish, error: () => err };
+  };
   const body = new ReadableStream({
     async start(c) {
       const failures: string[] = [];
-      for (const m of chain) {
+      let tried = 0;
+      // hedged start (generation, or any role with a fallback): primary, plus the next model if no token within HEDGE_MS
+      if (chain.length > 1 && (role === "generation" || role === "repair")) {
+        const runs = [open(chain[0])];
+        let hedgeTimer: any;
+        const hedge = new Promise<void>((res) => { hedgeTimer = setTimeout(() => { runs.push(open(chain[1])); res(); }, HEDGE_MS); });
+        const winner = await new Promise<{ run: ReturnType<typeof open>; value: string } | null>((resolve) => {
+          let pending = 1, done = false;
+          const watch = (run: ReturnType<typeof open>) => run.first.then((value) => { if (!done) { done = true; resolve({ run, value }); } }).catch((e) => { failures.push(`${run.m.id}: ${redact(describeError(e)).match(/HTTP \d+/)?.[0] ?? "error"}`); if (--pending === 0 && !done) { done = true; resolve(null); } });
+          watch(runs[0]);
+          hedge.then(() => { if (!done) { pending++; watch(runs[1]); } });
+          setTimeout(() => { if (!done) { done = true; resolve(null); } }, firstTokenMs + HEDGE_MS);
+        });
+        clearTimeout(hedgeTimer);
+        tried = Math.max(runs.length, 1);
+        for (const r of runs) if (r !== winner?.run) r.ac.abort();
+        if (winner) {
+          const { run, value } = winner;
+          c.enqueue(enc.encode(`@@MODEL ${run.m.id}${run.m !== chain[0] ? ` (hedge: ${chain[0].id} slow to start)` : ""}\n`));
+          c.enqueue(enc.encode(value));
+          try {
+            for (let r = await run.it.next(); !r.done; r = await run.it.next()) c.enqueue(enc.encode(r.value));
+            // errors reported only via onError end the text stream silently — surface them (the client continues a cut-off answer)
+            if (run.error()) c.enqueue(enc.encode(`\n@@ERROR ${redact(describeError(run.error())).slice(0, 500)}\n`));
+            run.finish.then((f) => { if (f && f !== "stop") console.warn(`[neurolab] ${run.m.id} finished early: ${f}`); }, () => {});
+          } catch (e) { c.enqueue(enc.encode(`\n@@ERROR ${redact(describeError(run.error() ?? e)).slice(0, 500)}\n`)); }
+          c.close();
+          return;
+        }
+      }
+      for (const m of chain.slice(tried)) {
         let streamErr: unknown = null;
         let emitted = false;
         // first-token deadline: an overloaded model must not stall the demo — abort and fall back
         const ac = new AbortController();
-        const deadline = setTimeout(() => ac.abort(new Error(`first token timed out after ${FIRST_TOKEN_MS} ms`)), FIRST_TOKEN_MS);
+        const deadline = setTimeout(() => ac.abort(new Error(`first token timed out after ${firstTokenMs} ms`)), firstTokenMs);
         const result = streamText({
           abortSignal: ac.signal,
           model: m.model,

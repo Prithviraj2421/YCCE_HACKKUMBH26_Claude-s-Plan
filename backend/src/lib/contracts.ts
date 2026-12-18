@@ -40,6 +40,27 @@ export const VerifySpec = z.object({
 });
 export type VerifySpec = z.infer<typeof VerifySpec>;
 
+/**
+ * Declarative hand/pointer interaction binding authored by the model per experiment.
+ * Generic: target = any object id passed to lab.register; local runtime code performs the motion.
+ */
+export const InteractionSpec = z.object({
+  id: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/),
+  target: z.string().min(1).max(80),
+  /** drag = one pinch moves; span = two pinches on the same target spread/narrow; twist = two pinches rotate; tap = pinch+release */
+  gesture: z.enum(["drag", "span", "twist", "tap"]),
+  /** move = constrained drag of the object; set-param = drive a META parameter; custom = lab.interact handlers; select = inspect */
+  effect: z.enum(["move", "set-param", "custom", "select"]),
+  param: z.string().optional(),
+  handler: z.string().optional(),
+  /** drag constraint: axis, plane or "view" (camera-facing plane) */
+  axis: z.enum(["x", "y", "z", "xy", "xz", "yz", "view"]).optional(),
+  /** for drag → set-param: parameter units per world unit of motion */
+  sensitivity: z.number().finite().optional(),
+  label: z.string().max(80).optional(),
+});
+export type InteractionSpec = z.infer<typeof InteractionSpec>;
+
 export const AppMeta = z.object({
   title: z.string(),
   concept: z.string().default(""),
@@ -52,6 +73,8 @@ export const AppMeta = z.object({
   assumptions: z.array(z.string()).default([]),
   verify: z.array(VerifySpec).default([]),
   suggestions: z.array(z.string()).default([]),
+  /** optional hand/pointer bindings (validated on the host, reconciled in the sandbox after registration) */
+  interactions: z.array(z.unknown()).max(16).optional(),
   /** spoken walkthrough: plain text (no LaTeX), generated per concept */
   narration: z
     .object({
@@ -89,7 +112,11 @@ export type TelemetryType =
   | "module-mounted"
   | "log"
   | "asset-request"
-  | "narrate";
+  | "narrate"
+  | "objects"
+  | "interaction"
+  | "hover"
+  | "layout";
 
 export interface Telemetry {
   __lab: 1;
@@ -100,7 +127,7 @@ export interface Telemetry {
   simId: string;
   revision: number;
   ts: number;
-  origin?: "sandbox-ui" | "host" | "professor" | "scientist" | "runtime" | "scene";
+  origin?: "sandbox-ui" | "host" | "professor" | "scientist" | "runtime" | "scene" | "gesture" | "card";
   key?: string;
   prev?: unknown;
   value?: unknown;
@@ -131,6 +158,14 @@ export const COMMANDS = [
   "emphasize",
   "asset-data",
   "fit",
+  "pointer",
+  "pointer-move",
+  "set-mode",
+  "part-op",
+  "list-objects",
+  "ar",
+  "card-pose",
+  "layout",
 ] as const;
 export type CommandType = (typeof COMMANDS)[number];
 
@@ -167,6 +202,8 @@ export const ProfessorAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set_param"), id: z.string(), value: z.number() }),
   z.object({ type: z.literal("highlight"), id: z.string() }),
   z.object({ type: z.literal("focus"), id: z.string() }),
+  z.object({ type: z.literal("isolate"), id: z.string() }),
+  z.object({ type: z.literal("show_all") }),
   z.object({ type: z.literal("mutate"), request: z.string() }),
   z.object({ type: z.literal("play") }),
   z.object({ type: z.literal("pause") }),
@@ -192,3 +229,27 @@ export const SketchInterpretation = z.object({
   prompt: z.string(),
 });
 export type SketchInterpretation = z.infer<typeof SketchInterpretation>;
+
+/** Validate model-authored interaction bindings individually; unsupported ones are dropped with a reason. */
+export function validateInteractions(raw: unknown, params: ParamSpec[]) {
+  const ok: InteractionSpec[] = [];
+  const rejected: { id?: string; reason: string }[] = [];
+  const ids = new Set<string>();
+  const pids = new Map(params.map((p) => [p.id, p]));
+  for (const r of Array.isArray(raw) ? raw.slice(0, 16) : []) {
+    const p = InteractionSpec.safeParse(r);
+    if (!p.success) { rejected.push({ id: (r as any)?.id, reason: p.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ").slice(0, 160) }); continue; }
+    const b = p.data;
+    if (ids.has(b.id)) { rejected.push({ id: b.id, reason: "duplicate id" }); continue; }
+    if (b.effect === "set-param") {
+      const ps = b.param ? pids.get(b.param) : undefined;
+      if (!ps) { rejected.push({ id: b.id, reason: `unknown parameter "${b.param}"` }); continue; }
+      if (!(Number.isFinite(ps.min) && Number.isFinite(ps.max) && ps.max > ps.min)) { rejected.push({ id: b.id, reason: "parameter has no finite range" }); continue; }
+      if (b.gesture === "tap") { rejected.push({ id: b.id, reason: "tap cannot set a continuous parameter" }); continue; }
+    }
+    if (b.effect === "custom" && !b.handler) { rejected.push({ id: b.id, reason: "custom effect needs a handler name (lab.interact)" }); continue; }
+    ids.add(b.id);
+    ok.push(b);
+  }
+  return { ok, rejected };
+}

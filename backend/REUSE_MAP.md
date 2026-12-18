@@ -19,3 +19,9 @@
 | KaTeX | KaTeX/KaTeX | Equation rendering in deck/professor | — |
 | zustand, zod | pmndrs/zustand, colinhacks/zod | Store, contract validation | — |
 | esbuild | evanw/esbuild | Self-contained sandbox runtime bundle | — |
+| MediaPipe Tasks Vision 0.10.35 | google-ai-edge/mediapipe (npm `@mediapipe/tasks-vision`, pinned exact) | Host-only HandLandmarker, VIDEO mode, 2 hands | WASM copied by `scripts/vendor.mjs` to `public/vendor/mediapipe/wasm`; model `hand_landmarker.task` (float16 v1) bundled from HoloPinch's repo copy |
+| HoloPinch | lizliz404/holopinch `src/hands.worker.ts` (commit 7d91994) | Module-worker inference with single-frame ImageBitmap backpressure, `forVisionTasks(path, true)`, GPU→CPU fallback | `src/lib/hands/hands.worker.ts`: self-hosted only (CDN fallback removed); main-thread fallback kept in `tracker.ts` |
+| HandCam-Control | fikriaf/HandCam-Control `src/js/recognition/filters/SmoothingFilter.js` | One Euro filter for cursor smoothing | Ported to TS in `src/lib/hands/gestures.ts` (per-track x/y filters) |
+| Human Atlas | ashemag/human-atlas `app/scene.tsx` | Damped explode animation (`MathUtils.damp(amount, target, 8, dt)`) | Applied per assembly in kernel `dampExplode`; offsets along part-centre directions of the real loaded nodes, exact reassembly from stored local transforms |
+| MindAR 1.2.5 | hiukim/mind-ar-js prebuilt `dist/mindar-image.prod.js` + controller chunk | Printed-card multi-target tracking (Controller) and target compiler (Compiler) | Vendored as static browser files in `public/vendor/mindar/` (avoids the npm package's native `canvas` build on Windows); poses forwarded as 4×4 matrices; `cards.mind` compiled from `cards/card1.png`, `card2.png` |
+| cannon-es, three-mesh-bvh | pmndrs/cannon-es, gkjohnson/three-mesh-bvh | Evaluated, not added | 1-D spring/cart physics is generated per prompt; picking cost on the 17–22-part organ meshes did not need a BVH |

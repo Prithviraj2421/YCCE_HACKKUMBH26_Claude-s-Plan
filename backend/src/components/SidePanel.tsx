@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Send, Sparkles, Wand2, FlaskConical, Square, Crosshair, Eye, Lightbulb, ShieldCheck, ShieldAlert, ShieldQuestion, GraduationCap, Box, Atom } from "lucide-react";
 import { useLab } from "@/lib/store";
-import { askProfessor, mutate, runScientist, stopScientist, command, runAction, professorIntro } from "@/lib/orchestrator";
+import { askProfessor, mutate, runScientist, stopScientist, command, runAction, professorIntro, partOp, selectObject, setInteractionMode, objectOp, summaryKey } from "@/lib/orchestrator";
 import { fmt } from "@/lib/proof";
 import { RichText } from "./RichText";
 import { readAloud } from "@/lib/narrator";
@@ -12,7 +12,7 @@ import { useQuiz, prepareQuiz } from "@/lib/quiz";
 import { QuizPanel } from "./QuizPanel";
 import { MicButton } from "./MicButton";
 import { useSituations, syncFromMeta, moreSituations, applySituation } from "@/lib/situations";
-import { Zap, Loader2, Plus } from "lucide-react";
+import { Zap, Loader2, Plus, Hand } from "lucide-react";
 
 type Tab = "professor" | "inspector" | "scientist" | "proof" | "quiz";
 
@@ -27,6 +27,8 @@ export function SidePanel() {
   const quizApp = useQuiz((s) => s.appId);
   const quizSeen = useQuiz((s) => s.seen);
   useEffect(() => { if (selected) setTab("inspector"); }, [selected]);
+  const inspectPing = useLab((s) => s.inspectPing);
+  useEffect(() => { if (inspectPing) setTab("inspector"); }, [inspectPing]);
   useEffect(() => { if (sci === "planning") setTab("scientist"); }, [sci]);
   // Once the visualization has been explained, prepare the quiz in the background (Groq only).
   useEffect(() => { if (appId && status === "ready" && narr === "done") void prepareQuiz(); }, [appId, status, narr]);
@@ -146,29 +148,111 @@ function Professor() {
 function Inspector() {
   const sel = useLab((s) => s.selected);
   const app = useLab((s) => s.app);
-  if (!sel) return <div className="p-4 text-xs text-slate2"><Crosshair className="mb-2 size-5 text-cyan" />Click any object in the 3D scene to inspect its scientific role, live properties and equations.</div>;
+  const objects = useLab((s) => s.objects);
+  const mode = useLab((s) => s.mode);
+  const explode = useLab((s) => s.explode);
+  const undoDepth = useLab((s) => s.undoDepth);
+  const bindings = useLab((s) => s.bindings);
+  const [filter, setFilter] = useState("");
+  const tops = objects.filter((o) => !o.isPart);
+  const assemblyId = sel ? (sel.isPart ? sel.parent : objects.find((o) => o.id === sel.id)?.parts ? sel.id : null) : tops.find((o) => o.parts)?.id ?? null;
+  const parts = assemblyId ? objects.filter((o) => o.parent === assemblyId && o.isPart) : [];
+  const shownParts = parts.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase()));
+  const parentName = sel?.parent ? objects.find((o) => o.id === sel.parent)?.name ?? sel.parent : null;
+  const row = (o: { id: string; name: string; visible?: boolean; detached?: boolean }, indent = false) => (
+    <li key={o.id}>
+      <button onClick={() => void selectObject(o.id)} className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan ${sel?.id === o.id ? "bg-cyan/15 text-cyan" : "text-ink hover:bg-panel"} ${indent ? "pl-4" : ""}`} data-testid={`obj-${o.id}`} aria-pressed={sel?.id === o.id}>
+        <span className={`size-1.5 shrink-0 rounded-full ${o.visible === false ? "bg-slate2/30" : o.detached ? "bg-amber" : "bg-cyan/60"}`} />
+        <span className="truncate">{o.name}</span>
+        {o.visible === false && <span className="ml-auto text-[9px] text-slate2">hidden</span>}
+        {o.detached && <span className="ml-auto text-[9px] text-amber">moved</span>}
+      </button>
+    </li>
+  );
   return (
-    <div className="space-y-3 p-3">
-      <div className="rounded-lg border border-cyan/30 bg-panel/60 p-3">
-        <div className="text-[10px] uppercase tracking-widest text-cyan">Selected object</div>
-        <div className="mt-0.5 font-heading text-lg text-ink">{sel.name}</div>
-        {sel.role && <div className="text-xs text-amber">{sel.role}</div>}
-        {sel.description && <p className="mt-2 text-xs text-slate2">{sel.description}</p>}
-      </div>
-      <div className="rounded-lg border border-line bg-panel/40">
-        <div className="border-b border-line px-3 py-1.5 text-[10px] uppercase tracking-widest text-slate2">Live properties</div>
-        <table className="nl-mono w-full text-[11px]">
-          <tbody>
-            {Object.entries(sel.props ?? {}).map(([k, v]) => (
-              <tr key={k} className="border-b border-line/40 last:border-0"><td className="px-3 py-1 text-slate2">{k}</td><td className="px-3 py-1 text-right text-cyan">{typeof v === "number" ? fmt(v) : String(v)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex gap-2">
-        <button onClick={() => command("focus", { id: sel.id })} className="flex-1 rounded-md border border-line py-1.5 text-xs text-ink hover:border-cyan"><Crosshair className="mr-1 inline size-3.5" />Focus camera</button>
-        <button onClick={() => askProfessor(`Explain the role of the selected object "${sel.name}" (${sel.role}) in this experiment using its current properties ${JSON.stringify(sel.props)}.`)} disabled={!app} className="flex-1 rounded-md border border-line py-1.5 text-xs text-ink hover:border-violet"><Sparkles className="mr-1 inline size-3.5 text-violet" />Explain</button>
-      </div>
+    <div className="h-full space-y-3 overflow-auto p-3" data-testid="inspector">
+      {!sel ? (
+        <div className="text-xs text-slate2"><Crosshair className="mb-2 size-5 text-cyan" />Click, pinch or pick an object from the list to inspect its scientific role and live properties.</div>
+      ) : (
+        <>
+          <div className="rounded-lg border border-cyan/30 bg-panel/60 p-3">
+            <div className="text-[10px] uppercase tracking-widest text-cyan">{sel.isPart ? "Selected part" : "Selected object"}</div>
+            <div className="mt-0.5 font-heading text-lg text-ink" data-testid="selected-name">{sel.name}</div>
+            {parentName && <button onClick={() => void selectObject(sel.parent)} className="text-[11px] text-slate2 hover:text-cyan">part of {parentName} ↑</button>}
+            {sel.role && !sel.isPart && <div className="text-xs text-amber">{sel.role}</div>}
+            {sel.description && <p className="mt-2 text-xs text-slate2">{sel.description}</p>}
+            <div className="nl-mono mt-1 text-[9px] text-slate2/70" data-testid="selected-id">{sel.id}</div>
+          </div>
+          <ObjectSummary id={sel.id} />
+          <div className="rounded-lg border border-line bg-panel/40">
+            <div className="border-b border-line px-3 py-1.5 text-[10px] uppercase tracking-widest text-slate2">Live properties</div>
+            <table className="nl-mono w-full text-[11px]">
+              <tbody>
+                {Object.entries(sel.props ?? {}).map(([k, v]) => (
+                  <tr key={k} className="border-b border-line/40 last:border-0"><td className="px-3 py-1 text-slate2">{k}</td><td className="px-3 py-1 text-right text-cyan">{typeof v === "number" ? fmt(v) : String(v)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => command("focus", { id: sel.id })} className="rounded-md border border-line py-1.5 text-xs text-ink hover:border-cyan"><Crosshair className="mr-1 inline size-3.5" />Focus</button>
+            <button onClick={() => askProfessor(`Explain the role of the selected ${sel.isPart ? "part" : "object"} "${sel.name}" (id ${sel.id}${parentName ? `, part of ${parentName}` : ""}) in this experiment using its current properties ${JSON.stringify(sel.props)}.`)} disabled={!app} className="rounded-md border border-line py-1.5 text-xs text-ink hover:border-violet"><Sparkles className="mr-1 inline size-3.5 text-violet" />Explain</button>
+            <button onClick={() => void partOp("isolate", sel.id)} className="rounded-md border border-line py-1.5 text-xs text-ink hover:border-cyan" data-testid="isolate"><Eye className="mr-1 inline size-3.5" />Isolate</button>
+            <button onClick={() => void partOp("show-all")} className="rounded-md border border-line py-1.5 text-xs text-ink hover:border-cyan" data-testid="show-all">Show all</button>
+          </div>
+          {(() => {
+            const tid = sel.isPart && mode !== "dissect" ? sel.parent : sel.id;
+            const b = "flex-1 rounded-md border border-line py-1.5 text-sm text-ink hover:border-cyan";
+            return (
+              <div className="rounded-lg border border-line bg-panel/40 p-2" data-testid="transform-buttons">
+                <div className="mb-1 text-[10px] uppercase tracking-widest text-slate2">Zoom & rotate {sel.isPart && mode !== "dissect" ? "the whole organ" : "this " + (sel.isPart ? "part" : "object")}</div>
+                <div className="flex gap-1.5">
+                  <button className={b} title="Smaller" onClick={() => void objectOp({ op: "transform", id: tid, scale: 1 / 1.2 })}>−</button>
+                  <button className={b} title="Bigger" onClick={() => void objectOp({ op: "transform", id: tid, scale: 1.2 })}>+</button>
+                  <button className={b} title="Rotate left" onClick={() => void objectOp({ op: "transform", id: tid, rotate: 0.35 })}>⟲</button>
+                  <button className={b} title="Rotate right" onClick={() => void objectOp({ op: "transform", id: tid, rotate: -0.35 })}>⟳</button>
+                  <button className={`${b} text-xs`} title="Original size and place" onClick={() => void objectOp({ op: "transform", id: tid, reset: true })}>Reset</button>
+                </div>
+                <div className="mt-1 text-[10px] text-slate2">Mouse: Shift + wheel = zoom · Alt + wheel = rotate</div>
+              </div>
+            );
+          })()}
+        </>
+      )}
+      {assemblyId && (
+        <div className="space-y-2 rounded-lg border border-line bg-panel/40 p-2" data-testid="dissect-panel">
+          <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-slate2">
+            <span>{objects.find((o) => o.id === assemblyId)?.name} · {parts.length} parts</span>
+            <button onClick={() => void setInteractionMode({ mode: mode === "dissect" ? "interact" : "dissect" })} className={`rounded px-1.5 py-0.5 normal-case tracking-normal ${mode === "dissect" ? "bg-amber/15 text-amber" : "text-cyan hover:bg-cyan/10"}`}>{mode === "dissect" ? "Dissect on" : "Dissect"}</button>
+          </div>
+          {objects.find((o) => o.id === assemblyId)?.flows ? <FlowControls id={assemblyId} on={!!objects.find((o) => o.id === assemblyId)?.flowOn} /> : null}
+          <label className="flex items-center gap-2 text-[11px] text-slate2">Explode
+            <input type="range" min={0} max={3} step={0.05} value={explode[assemblyId] ?? 0} onChange={(e) => void partOp("explode", assemblyId, Number(e.target.value))} className="flex-1 accent-cyan" data-testid="explode" aria-label="Explode distance" />
+            <span className="nl-mono w-8 text-right text-cyan">{(explode[assemblyId] ?? 0).toFixed(2)}</span>
+          </label>
+          <div className="flex gap-1.5">
+            <button onClick={() => void partOp("reassemble", assemblyId)} className="flex-1 rounded border border-line py-1 text-[11px] hover:border-cyan" data-testid="reassemble">Reassemble</button>
+            <button onClick={() => void partOp("undo")} disabled={!undoDepth} className="flex-1 rounded border border-line py-1 text-[11px] hover:border-cyan disabled:opacity-40" data-testid="undo">Undo ({undoDepth})</button>
+            <button onClick={() => void partOp("reset")} className="flex-1 rounded border border-line py-1 text-[11px] hover:border-amber" data-testid="reset-parts">Reset</button>
+          </div>
+          {parts.length > 8 && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a part…" className="w-full rounded border border-line bg-void px-2 py-1 text-[11px] outline-none focus:border-cyan" aria-label="Filter parts" />}
+          <ul className="max-h-56 space-y-0.5 overflow-auto" data-testid="part-list">{shownParts.map((p) => row(p, true))}</ul>
+          <p className="text-[10px] text-slate2">Inspection only: moving or hiding a part never changes simulated physiology.</p>
+        </div>
+      )}
+      {tops.length > 0 && (
+        <div className="rounded-lg border border-line bg-panel/40 p-2">
+          <div className="mb-1 text-[10px] uppercase tracking-widest text-slate2">Objects ({tops.length})</div>
+          <ul className="max-h-40 space-y-0.5 overflow-auto" data-testid="object-list">{tops.map((o) => row(o))}</ul>
+        </div>
+      )}
+      {(bindings.active.length > 0 || bindings.unresolved.length > 0) && (
+        <div className="rounded-lg border border-line bg-panel/40 p-2 text-[11px]" data-testid="bindings">
+          <div className="mb-1 text-[10px] uppercase tracking-widest text-slate2">Hand interactions</div>
+          {bindings.active.map((b: any) => <div key={b.id} className="text-ink"><Hand className="mr-1 inline size-3 text-cyan" />{b.gesture} <b>{b.target}</b> → {b.effect === "set-param" ? `parameter ${b.param}` : b.effect}</div>)}
+          {bindings.unresolved.map((b: any) => <div key={b.id} className="text-amber">✕ {b.id}: {b.reason}</div>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -273,6 +357,35 @@ function Situations() {
         {items.length > 6 && <button onClick={() => setAll((x) => !x)} className="px-1 text-[11px] text-cyan">{all ? "less" : `+${items.length - 6} more`}</button>}
       </div>
       {error && <div className="pb-1 text-[11px] text-amber">{error}</div>}
+    </div>
+  );
+}
+
+function FlowControls({ id, on }: { id: string; on: boolean }) {
+  const [bpm, setBpm] = useState(72);
+  return (
+    <div className="space-y-1 rounded-md border border-red-400/30 bg-red-500/5 p-2" data-testid="flow-controls">
+      <button onClick={() => void objectOp({ op: "flow", id, on: !on, bpm })} className={`w-full rounded py-1.5 text-xs font-medium ${on ? "bg-red-500/20 text-red-300" : "border border-line text-ink hover:border-red-400"}`} data-testid="flow-toggle">
+        {on ? "■ Stop blood flow" : "▶ Show live blood flow"}
+      </button>
+      {on && (
+        <label className="flex items-center gap-2 text-[11px] text-slate2">Heart rate
+          <input type="range" min={30} max={180} step={1} value={bpm} onChange={(e) => { const v = Number(e.target.value); setBpm(v); void objectOp({ op: "flow", id, on: true, bpm: v }); }} className="flex-1 accent-red-400" aria-label="Heart rate" />
+          <span className="nl-mono w-14 text-right text-red-300">{bpm} bpm</span>
+        </label>
+      )}
+      <p className="text-[10px] text-slate2"><span className="text-[#ff5b5b]">●</span> oxygen-rich · <span className="text-[#5b84ff]">●</span> oxygen-poor · schematic path through the real parts</p>
+    </div>
+  );
+}
+
+function ObjectSummary({ id }: { id: string }) {
+  const sum = useLab((s) => s.summaries[summaryKey(id)]);
+  if (!sum) return null;
+  return (
+    <div className="rounded-lg border border-violet/40 bg-violet/5 p-3" data-testid="object-summary">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-violet"><Lightbulb className="size-3" />What is this?{sum.loading && <Loader2 className="size-3 animate-spin" />}</div>
+      {sum.text ? <div className="text-[13px] leading-relaxed text-ink"><RichText text={sum.text} /></div> : <div className="h-10 animate-pulse rounded bg-panel/60" />}
     </div>
   );
 }
