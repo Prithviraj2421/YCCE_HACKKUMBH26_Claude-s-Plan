@@ -1,0 +1,147 @@
+"use client";
+import { useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { X, Bug, Activity, Code2, Database, Timer, GitBranch, Wrench, FlaskConical, Search, Zap } from "lucide-react";
+import { useLab, type XKind } from "@/lib/store";
+import { injectCodeFault, repair } from "@/lib/orchestrator";
+
+const KIND_COLOR: Record<XKind, string> = {
+  telemetry: "text-cyan", command: "text-violet", generation: "text-sky-300", mutation: "text-fuchsia-300", repair: "text-amber",
+  scientist: "text-emerald-300", professor: "text-indigo-300", error: "text-red-400", timing: "text-lime-300", validation: "text-teal-300", proof: "text-emerald-400",
+};
+type View = "events" | "source" | "state" | "timing" | "mutations";
+
+const redact = (v: unknown) => JSON.stringify(v, (k, x) => (/key|token|secret|authorization/i.test(k) ? "[REDACTED]" : x), 2);
+
+export function XRay() {
+  const open = useLab((s) => s.xrayOpen);
+  const set = useLab((s) => s.set);
+  const [view, setView] = useState<View>("events");
+  if (!open) return null;
+  const views: [View, string, any][] = [["events", "Event stream", Activity], ["source", "Generated source", Code2], ["state", "Scientific state", Database], ["timing", "Timing & model", Timer], ["mutations", "Mutations & repairs", GitBranch]];
+  return (
+    <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute inset-x-3 bottom-3 top-14 z-40 flex flex-col overflow-hidden rounded-xl border border-violet/40 bg-deep/97 shadow-2xl shadow-black/60 backdrop-blur" data-testid="xray">
+      <div className="flex items-center gap-1 border-b border-line px-3 py-2">
+        <Bug className="mr-1 size-4 text-violet" />
+        <span className="mr-3 font-heading text-sm font-semibold tracking-wide">AI X-Ray</span>
+        {views.map(([id, label, Icon]) => (
+          <button key={id} onClick={() => setView(id)} className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] ${view === id ? "bg-violet/20 text-ink" : "text-slate2 hover:text-ink"}`}><Icon className="size-3.5" />{label}</button>
+        ))}
+        <div className="ml-auto flex items-center gap-2">
+          <button onClick={() => injectCodeFault()} className="flex items-center gap-1 rounded-md border border-amber/40 px-2 py-1 text-[11px] text-amber hover:bg-amber/10" title="Corrupts the running module with a real bug so PhoenixRuntime must detect and repair it"><Zap className="size-3.5" />Chaos: inject code fault</button>
+          <button onClick={() => set({ xrayOpen: false })} className="rounded p-1 text-slate2 hover:text-ink"><X className="size-4" /></button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1">
+        {view === "events" && <Events />}
+        {view === "source" && <Source />}
+        {view === "state" && <StateView />}
+        {view === "timing" && <TimingView />}
+        {view === "mutations" && <Mutations />}
+      </div>
+    </motion.div>
+  );
+}
+
+function Events() {
+  const events = useLab((s) => s.events);
+  const [q, setQ] = useState("");
+  const [kinds, setKinds] = useState<Set<XKind>>(new Set());
+  const [sel, setSel] = useState<number | null>(null);
+  const list = useMemo(() => events.filter((e) => (!kinds.size || kinds.has(e.kind)) && (!q || e.title.toLowerCase().includes(q.toLowerCase()))).slice(-400).reverse(), [events, q, kinds]);
+  const selected = events.find((e) => e.id === sel);
+  return (
+    <div className="grid h-full grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col border-r border-line">
+        <div className="flex flex-wrap items-center gap-1 border-b border-line px-2 py-1.5">
+          <Search className="size-3.5 text-slate2" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="filter…" className="w-32 bg-transparent text-[11px] outline-none" />
+          {(Object.keys(KIND_COLOR) as XKind[]).map((k) => (
+            <button key={k} onClick={() => setKinds((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })} className={`rounded px-1.5 py-0.5 text-[10px] ${kinds.has(k) ? "bg-line text-ink" : KIND_COLOR[k] + " opacity-70 hover:opacity-100"}`}>{k}</button>
+          ))}
+          <span className="nl-mono ml-auto text-[10px] text-slate2">{events.length} events</span>
+        </div>
+        <div className="nl-mono min-h-0 flex-1 overflow-auto text-[11px]" data-testid="xray-events">
+          {list.map((e) => (
+            <button key={e.id} onClick={() => setSel(e.id)} className={`flex w-full gap-2 border-b border-line/30 px-2 py-1 text-left hover:bg-panel ${sel === e.id ? "bg-panel" : ""}`}>
+              <span className="shrink-0 text-slate2/70">{new Date(e.ts).toLocaleTimeString([], { hour12: false })}.{String(e.ts % 1000).padStart(3, "0")}</span>
+              <span className={`w-20 shrink-0 ${KIND_COLOR[e.kind]}`}>{e.kind}</span>
+              <span className="truncate text-ink/90">{e.title}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <pre className="nl-mono min-h-0 overflow-auto whitespace-pre-wrap break-all p-3 text-[11px] text-cyan/90">{selected ? redact(selected.data ?? null) : "Select an event to inspect its exact payload (IDs, previous/current values, units, ranges, boundary flags, measurements)."}</pre>
+    </div>
+  );
+}
+
+function Source() {
+  const app = useLab((s) => s.app);
+  if (!app) return <div className="p-4 text-xs text-slate2">No generated module yet.</div>;
+  return (
+    <div className="grid h-full grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <pre className="nl-mono min-h-0 overflow-auto border-r border-line p-3 text-[11px] leading-relaxed text-ink/90" data-testid="xray-source">
+        {app.code.split("\n").map((l, i) => <div key={i}><span className="mr-3 inline-block w-8 select-none text-right text-slate2/50">{i + 1}</span>{l}</div>)}
+      </pre>
+      <pre className="nl-mono min-h-0 overflow-auto p-3 text-[11px] text-violet/90">{redact(app.meta)}</pre>
+    </div>
+  );
+}
+
+function StateView() {
+  const s = useLab();
+  return (
+    <div className="grid h-full grid-cols-3 divide-x divide-line">
+      <pre className="nl-mono overflow-auto p-3 text-[11px] text-cyan/90">{"// parameters\n" + redact(s.params)}</pre>
+      <pre className="nl-mono overflow-auto p-3 text-[11px] text-cyan/90">{"// measurements\n" + redact(s.measurements)}</pre>
+      <pre className="nl-mono overflow-auto p-3 text-[11px] text-emerald-300/90">{"// validation\n" + redact(Object.values(s.proofs))}</pre>
+    </div>
+  );
+}
+
+function TimingView() {
+  const t = useLab((s) => s.timings);
+  const app = useLab((s) => s.app);
+  const rt = useLab((s) => s.runtime);
+  const d = (x?: number) => (x && t.submit ? `${((x - t.submit) / 1000).toFixed(2)} s` : "—");
+  const rows: [string, string][] = [
+    ["Model", app?.model ?? "—"], ["Revision", String(app?.revision ?? "—")], ["Sandbox instance", rt.instanceId || "—"],
+    ["First token", d(t.firstToken)], ["Scientific model (META)", d(t.metaReady)], ["Code complete", d(t.codeComplete)], ["Module mounted", d(t.mounted)], ["Time-to-Interactive-Canvas", d(t.interactive)],
+    ["Runtime FPS", String(rt.fps)], ["Frame cost", `${rt.frameMs.toFixed(2)} ms`], ["Last heartbeat", rt.lastBeat ? `${((Date.now() - rt.lastBeat) / 1000).toFixed(1)} s ago` : "—"],
+  ];
+  return (
+    <table className="nl-mono m-4 text-[12px]">
+      <tbody>{rows.map(([k, v]) => <tr key={k}><td className="py-1 pr-8 text-slate2">{k}</td><td className={k.startsWith("Time-to") ? "text-lime-300" : "text-ink"}>{v}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
+function Mutations() {
+  const muts = useLab((s) => s.mutations);
+  const rep = useLab((s) => s.repairs);
+  const err = useLab((s) => s.lastError);
+  const events = useLab((s) => s.events);
+  const sci = events.filter((e) => e.kind === "scientist" || e.kind === "repair").slice(-40);
+  return (
+    <div className="grid h-full grid-cols-2 divide-x divide-line">
+      <div className="overflow-auto p-3 text-xs">
+        <h4 className="mb-2 text-[10px] uppercase tracking-widest text-slate2">MorphEngine mutations</h4>
+        {muts.length === 0 && <p className="text-slate2">None yet.</p>}
+        {muts.map((m, i) => (
+          <div key={i} className="nl-mono mb-1.5 rounded border border-line/60 p-2 text-[11px]">
+            <div className="text-ink">“{m.request}”</div>
+            <div className="text-slate2">mode {m.mode} · {(m.ms / 1000).toFixed(1)} s · {m.ok ? <span className="text-emerald-300">applied</span> : <span className="text-amber">error → repair</span>} · iframe {m.instanceKept ? <span className="text-emerald-300">preserved</span> : <span className="text-red-300">replaced</span>}</div>
+          </div>
+        ))}
+        <h4 className="mb-2 mt-4 text-[10px] uppercase tracking-widest text-slate2">PhoenixRuntime</h4>
+        <div className="nl-mono text-[11px] text-ink">repairs attempted {rep.attempted} · succeeded {rep.succeeded}</div>
+        {err && <button onClick={() => repair({ message: err, stage: "frame" }, true)} className="mt-2 flex items-center gap-1 rounded border border-amber/40 px-2 py-1 text-[11px] text-amber"><Wrench className="size-3.5" />Repair again (manual)</button>}
+      </div>
+      <div className="nl-mono overflow-auto p-3 text-[11px]">
+        <h4 className="mb-2 flex items-center gap-1 text-[10px] uppercase tracking-widest text-slate2"><FlaskConical className="size-3" />Repair & Scientist log</h4>
+        {sci.map((e) => <div key={e.id} className={KIND_COLOR[e.kind]}>› {e.title}</div>)}
+      </div>
+    </div>
+  );
+}

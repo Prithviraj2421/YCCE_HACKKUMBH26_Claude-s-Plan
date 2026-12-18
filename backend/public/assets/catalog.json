@@ -1,0 +1,523 @@
+[
+ {
+  "id": "iss",
+  "name": "International Space Station",
+  "description": "International Space Station (modules, solar arrays, truss)",
+  "tags": [
+   "orbit",
+   "space"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "iss.glb",
+  "bytes": 1103212,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/International%20Space%20Station%20(ISS)%20(B)/International%20Space%20Station%20(ISS)%20(B).glb"
+ },
+ {
+  "id": "hubble",
+  "name": "Hubble Space Telescope",
+  "description": "Hubble Space Telescope (optical tube, solar panels)",
+  "tags": [
+   "telescope",
+   "optics"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "hubble.glb",
+  "bytes": 1838532,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Hubble%20Space%20Telescope%20(A)/Hubble%20Space%20Telescope%20(A).glb"
+ },
+ {
+  "id": "jwst",
+  "name": "James Webb Space Telescope",
+  "description": "James Webb Space Telescope (segmented mirror, sunshield)",
+  "tags": [
+   "telescope",
+   "infrared"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "jwst.glb",
+  "bytes": 1862652,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/James%20Webb%20Space%20Telescope%20(B)/James%20Webb%20Space%20Telescope%20(B).glb"
+ },
+ {
+  "id": "saturnV",
+  "name": "Saturn V rocket",
+  "description": "Saturn V multi-stage launch vehicle",
+  "tags": [
+   "rocket",
+   "launch"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "saturnV.glb",
+  "bytes": 397328,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Saturn%20V/Saturn%20V.glb"
+ },
+ {
+  "id": "apolloLM",
+  "name": "Apollo Lunar Module",
+  "description": "Apollo Lunar Module (descent/ascent stages, legs)",
+  "tags": [
+   "moon",
+   "lander"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "apolloLM.glb",
+  "bytes": 1204064,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Apollo%20Lunar%20Module/Apollo%20Lunar%20Module.glb"
+ },
+ {
+  "id": "voyager",
+  "name": "Voyager probe",
+  "description": "Voyager deep-space probe (high-gain antenna, RTG boom)",
+  "tags": [
+   "probe",
+   "deep space"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "voyager.glb",
+  "bytes": 569820,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Voyager%20Probe%20(A)/Voyager%20Probe%20(A).glb"
+ },
+ {
+  "id": "cubesat",
+  "name": "CubeSat 1U",
+  "description": "1U CubeSat small satellite (10 cm cube)",
+  "tags": [
+   "satellite"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "cubesat.glb",
+  "bytes": 274616,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/CubeSat%20-%201%20RU%20Generic/CubeSat%20-%201%20RU%20Generic.glb"
+ },
+ {
+  "id": "astronaut",
+  "name": "Astronaut",
+  "description": "astronaut in EVA spacesuit (human scale reference)",
+  "tags": [
+   "human",
+   "space"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "astronaut.glb",
+  "bytes": 855468,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Astronaut/Astronaut.glb"
+ },
+ {
+  "id": "marsRover",
+  "name": "Mars rover Opportunity",
+  "description": "Mars Exploration Rover Opportunity (wheels, mast, panels)",
+  "tags": [
+   "rover",
+   "mars"
+  ],
+  "format": "glb",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "marsRover.glb",
+  "bytes": 66776,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B)/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B).glb"
+ },
+ {
+  "id": "earth",
+  "name": "Earth",
+  "description": "Earth sphere with real NASA surface texture",
+  "tags": [
+   "planet"
+  ],
+  "format": "texture",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "earth.jpg",
+  "bytes": 1398329,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/Images%20and%20Textures/Earth%20(A)/Earth%20(A).jpg"
+ },
+ {
+  "id": "mars",
+  "name": "Mars",
+  "description": "Mars sphere with real NASA surface texture",
+  "tags": [
+   "planet"
+  ],
+  "format": "texture",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "mars.jpg",
+  "bytes": 972896,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/Images%20and%20Textures/Mars/Mars.jpg"
+ },
+ {
+  "id": "jupiter",
+  "name": "Jupiter",
+  "description": "Jupiter sphere with real NASA cloud-band texture",
+  "tags": [
+   "planet"
+  ],
+  "format": "texture",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "jupiter.jpg",
+  "bytes": 225878,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/Images%20and%20Textures/Jupiter/Jupiter.jpg"
+ },
+ {
+  "id": "saturnPlanet",
+  "name": "Saturn (textured)",
+  "description": "Saturn sphere with real NASA texture (add rings procedurally)",
+  "tags": [
+   "planet"
+  ],
+  "format": "texture",
+  "license": "NASA media: free, without copyright (no endorsement implied)",
+  "source": "NASA 3D Resources (github.com/nasa/NASA-3D-Resources)",
+  "attribution": "Credit: NASA",
+  "file": "saturnPlanet.jpg",
+  "bytes": 275735,
+  "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/Images%20and%20Textures/Saturn/Saturn.jpg"
+ },
+ {
+  "id": "kidney",
+  "name": "Human kidney",
+  "description": "human right kidney, anatomical mesh",
+  "tags": [
+   "anatomy",
+   "organ"
+  ],
+  "format": "stl",
+  "license": "CC BY-SA 2.1 JP",
+  "source": "BodyParts3D v3.0 (DBCLS) via github.com/Kevin-Mattheus-Moerman/BodyParts3D",
+  "attribution": "BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP",
+  "file": "kidney.stl",
+  "bytes": 619784,
+  "url": "https://raw.githubusercontent.com/Kevin-Mattheus-Moerman/BodyParts3D/main/assets/BodyParts3D_data/stl/FMA7204.stl"
+ },
+ {
+  "id": "liver",
+  "name": "Human liver",
+  "description": "human liver, anatomical mesh",
+  "tags": [
+   "anatomy",
+   "organ"
+  ],
+  "format": "stl",
+  "license": "CC BY-SA 2.1 JP",
+  "source": "BodyParts3D v3.0 (DBCLS) via github.com/Kevin-Mattheus-Moerman/BodyParts3D",
+  "attribution": "BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP",
+  "file": "liver.stl",
+  "bytes": 970884,
+  "url": "https://raw.githubusercontent.com/Kevin-Mattheus-Moerman/BodyParts3D/main/assets/BodyParts3D_data/stl/FMA7197.stl"
+ },
+ {
+  "id": "stomach",
+  "name": "Human stomach",
+  "description": "human stomach, anatomical mesh",
+  "tags": [
+   "anatomy",
+   "organ"
+  ],
+  "format": "stl",
+  "license": "CC BY-SA 2.1 JP",
+  "source": "BodyParts3D v3.0 (DBCLS) via github.com/Kevin-Mattheus-Moerman/BodyParts3D",
+  "attribution": "BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP",
+  "file": "stomach.stl",
+  "bytes": 469284,
+  "url": "https://raw.githubusercontent.com/Kevin-Mattheus-Moerman/BodyParts3D/main/assets/BodyParts3D_data/stl/FMA7148.stl"
+ },
+ {
+  "id": "femur",
+  "name": "Human femur",
+  "description": "human right femur (thigh bone), anatomical mesh",
+  "tags": [
+   "anatomy",
+   "bone"
+  ],
+  "format": "stl",
+  "license": "CC BY-SA 2.1 JP",
+  "source": "BodyParts3D v3.0 (DBCLS) via github.com/Kevin-Mattheus-Moerman/BodyParts3D",
+  "attribution": "BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP",
+  "file": "femur.stl",
+  "bytes": 649584,
+  "url": "https://raw.githubusercontent.com/Kevin-Mattheus-Moerman/BodyParts3D/main/assets/BodyParts3D_data/stl/FMA24474.stl"
+ },
+ {
+  "id": "dna",
+  "name": "B-DNA (1BNA)",
+  "description": "B-DNA double helix dodecamer, real atomic structure (566 atoms)",
+  "tags": [
+   "molecule",
+   "genetics"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "dna.pdb",
+  "bytes": 76464,
+  "url": "https://files.rcsb.org/download/1BNA.pdb"
+ },
+ {
+  "id": "hemoglobin",
+  "name": "Hemoglobin (4HHB)",
+  "description": "human deoxyhemoglobin with 4 heme groups (4,779 atoms)",
+  "tags": [
+   "protein",
+   "oxygen"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "hemoglobin.pdb",
+  "bytes": 473850,
+  "url": "https://files.rcsb.org/download/4HHB.pdb"
+ },
+ {
+  "id": "gfp",
+  "name": "GFP (1EMA)",
+  "description": "green fluorescent protein beta-barrel (1,866 atoms)",
+  "tags": [
+   "protein"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "gfp.pdb",
+  "bytes": 190188,
+  "url": "https://files.rcsb.org/download/1EMA.pdb"
+ },
+ {
+  "id": "insulin",
+  "name": "Insulin (4INS)",
+  "description": "insulin hexamer subunit structure (1,182 atoms)",
+  "tags": [
+   "protein",
+   "hormone"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "insulin.pdb",
+  "bytes": 144585,
+  "url": "https://files.rcsb.org/download/4INS.pdb"
+ },
+ {
+  "id": "ubiquitin",
+  "name": "Ubiquitin (1UBQ)",
+  "description": "ubiquitin, classic small folded protein (660 atoms)",
+  "tags": [
+   "protein",
+   "folding"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "ubiquitin.pdb",
+  "bytes": 78570,
+  "url": "https://files.rcsb.org/download/1UBQ.pdb"
+ },
+ {
+  "id": "myoglobin",
+  "name": "Myoglobin (1MBN)",
+  "description": "myoglobin, first protein structure solved (1,260 atoms)",
+  "tags": [
+   "protein",
+   "oxygen"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "myoglobin.pdb",
+  "bytes": 147420,
+  "url": "https://files.rcsb.org/download/1MBN.pdb"
+ },
+ {
+  "id": "mpro",
+  "name": "SARS-CoV-2 Mpro (6LU7)",
+  "description": "SARS-CoV-2 main protease with bound inhibitor (2,500 atoms)",
+  "tags": [
+   "protein",
+   "drug"
+  ],
+  "format": "pdb",
+  "license": "CC0 1.0",
+  "source": "RCSB Protein Data Bank (rcsb.org)",
+  "attribution": "RCSB PDB (CC0)",
+  "file": "mpro.pdb",
+  "bytes": 239112,
+  "url": "https://files.rcsb.org/download/6LU7.pdb"
+ },
+ {
+  "id": "heart3d",
+  "name": "Human heart (solid)",
+  "description": "SOLID anatomical heart with named chambers, valves and great vessels — use when the heart's SHAPE/PARTS are the lesson (anatomy, labelling, valves). For blood flow / cardiac cycle prefer specimen:heartSchematic",
+  "tags": [
+   "anatomy",
+   "organ",
+   "heart"
+  ],
+  "format": "glb",
+  "file": "heart3d.glb",
+  "parts": [
+   "left ventricle",
+   "right ventricle",
+   "left atrium",
+   "right atrium",
+   "mitral valve",
+   "tricuspid valve",
+   "aortic valve",
+   "pulmonary valve",
+   "arch of aorta",
+   "ascending aorta",
+   "pulmonary trunk",
+   "superior vena cava",
+   "coronary arteries",
+   "cardiac veins",
+   "papillary muscles"
+  ],
+  "license": "CC BY 4.0",
+  "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "bytes": 561284
+ },
+ {
+  "id": "brain3d",
+  "name": "Human brain (solid)",
+  "description": "SOLID brain with named lobes (frontal/parietal/temporal/occipital/limbic L+R), cerebellum, brainstem, ventricles — use for brain anatomy/functional areas. For neural signals prefer specimen:brainSchematic",
+  "tags": [
+   "anatomy",
+   "organ",
+   "brain"
+  ],
+  "format": "glb",
+  "file": "brain3d.glb",
+  "parts": [
+   "frontal lobe",
+   "parietal lobe",
+   "temporal lobe",
+   "occipital lobe",
+   "limbic lobe",
+   "insula",
+   "cerebellum",
+   "pons",
+   "medulla oblongata",
+   "midbrain",
+   "hypothalamus",
+   "ventricular system"
+  ],
+  "license": "CC BY 4.0",
+  "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "bytes": 771000
+ },
+ {
+  "id": "lungs3d",
+  "name": "Human lungs (solid)",
+  "description": "lungs: translucent surfaces with lobes, bronchial/vascular trees, pulmonary arteries & veins — use for respiratory anatomy. For airflow / gas exchange prefer specimen:lungsSchematic",
+  "tags": [
+   "anatomy",
+   "organ",
+   "lungs"
+  ],
+  "format": "glb",
+  "file": "lungs3d.glb",
+  "parts": [
+   "upper lobe of left lung",
+   "lower lobe of left lung",
+   "upper lobe of right lung",
+   "middle lobe of right lung",
+   "lower lobe of right lung",
+   "pulmonary artery",
+   "pulmonary vein",
+   "lung surface"
+  ],
+  "license": "CC BY 4.0",
+  "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "bytes": 576024
+ },
+ {
+  "id": "skull",
+  "name": "Human skull",
+  "description": "SOLID human skull with named bones (frontal, parietal, temporal, occipital, sphenoid, maxilla, mandible, zygomatic…) — bones, jaw lever mechanics, anatomy",
+  "tags": [
+   "anatomy",
+   "bone",
+   "skull"
+  ],
+  "format": "glb",
+  "file": "skull.glb",
+  "parts": [
+   "frontal bone",
+   "parietal bone",
+   "temporal bone",
+   "occipital bone",
+   "sphenoid bone",
+   "ethmoid bone",
+   "maxilla",
+   "mandible",
+   "zygomatic bone",
+   "nasal bone"
+  ],
+  "license": "CC BY 4.0",
+  "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "bytes": 568184
+ },
+ {
+  "id": "eye3d",
+  "name": "Human eye (solid)",
+  "description": "SOLID human eyeball with cornea, iris, lens, sclera, choroid, vitreous body — optics of the eye, lens accommodation, ray tracing through the cornea/lens",
+  "tags": [
+   "anatomy",
+   "organ",
+   "eye",
+   "optics"
+  ],
+  "format": "glb",
+  "file": "eye3d.glb",
+  "parts": [
+   "cornea",
+   "iris",
+   "lens",
+   "sclera",
+   "choroid",
+   "vitreous body",
+   "suspensory ligament of lens"
+  ],
+  "license": "CC BY 4.0",
+  "source": "BodyParts3D 4.0 partof (dbarchive.biosciencedbc.jp) via scripts/bp3d-extract.mjs",
+  "attribution": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "bytes": 246592
+ }
+]

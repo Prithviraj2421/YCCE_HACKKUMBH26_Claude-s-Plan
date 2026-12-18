@@ -1,0 +1,110 @@
+[
+ {
+  "id": "saturn",
+  "description": "Saturn with ring system (planet + rings)"
+ },
+ {
+  "id": "spiralGalaxy",
+  "description": "spiral galaxy with arms and bulge"
+ },
+ {
+  "id": "blackHole",
+  "description": "black hole with accretion disk"
+ },
+ {
+  "id": "earthMagnetosphere",
+  "description": "Earth with magnetosphere field structure"
+ },
+ {
+  "id": "earthCutaway",
+  "description": "Earth interior layers cutaway (crust, mantle, outer/inner core)"
+ },
+ {
+  "id": "bohrAtom",
+  "description": "Bohr atom: nucleus and electron shells"
+ },
+ {
+  "id": "tokamak",
+  "description": "tokamak fusion reactor torus with plasma"
+ },
+ {
+  "id": "particleCollider",
+  "description": "particle collider ring / detector"
+ },
+ {
+  "id": "dnaHelix",
+  "description": "DNA double helix with base pairs"
+ },
+ {
+  "id": "coronavirus",
+  "description": "coronavirus virion with spike proteins"
+ },
+ {
+  "id": "bacteriophage",
+  "description": "bacteriophage virus (head, tail, fibres)"
+ },
+ {
+  "id": "mitochondrion",
+  "description": "mitochondrion with cristae"
+ },
+ {
+  "id": "chloroplast",
+  "description": "plant chloroplast with thylakoid stacks"
+ },
+ {
+  "id": "neuronSynapse",
+  "description": "neuron synapse (axon terminal, vesicles, cleft)"
+ },
+ {
+  "id": "turbofan",
+  "description": "turbofan jet engine cutaway"
+ },
+ {
+  "id": "enginePiston",
+  "description": "engine piston, connecting rod and crank"
+ },
+ {
+  "id": "rocket",
+  "description": "multi-stage rocket"
+ },
+ {
+  "id": "jwst",
+  "description": "James Webb Space Telescope (mirror segments, sunshield)"
+ },
+ {
+  "id": "microprocessor",
+  "description": "microprocessor die and package"
+ },
+ {
+  "id": "humanEye",
+  "description": "human eye (schematic): cornea, lens, retina"
+ },
+ {
+  "id": "humanEar",
+  "description": "human ear (schematic): pinna, ossicles, cochlea"
+ },
+ {
+  "id": "humanKidney",
+  "description": "human kidney (schematic)"
+ },
+ {
+  "id": "humanTooth",
+  "description": "human tooth cross-section (schematic)"
+ },
+ {
+  "id": "heartSchematic",
+  "description": "heart with chambers and great vessels (particle cloud — best for explaining blood flow and the cardiac cycle)"
+ },
+ {
+  "id": "brainSchematic",
+  "description": "human brain with hemispheres (particle cloud — best for neural activity / signals)"
+ },
+ {
+  "id": "lungsSchematic",
+  "description": "lungs with bronchial tree (particle cloud — best for airflow / gas exchange)"
+ },
+ {
+  "id": "nautilus",
+  "description": "nautilus shell logarithmic spiral"
+ }
+]
