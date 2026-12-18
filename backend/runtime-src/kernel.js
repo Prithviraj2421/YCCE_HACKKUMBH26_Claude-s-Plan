@@ -1368,8 +1368,34 @@ function makeLab(mod) {
   };
 }
 function compile(code, id) {
-  // The generated source is the body of an async function (lab, THREE, math, app).
-  return new Function("lab", "THREE", "math", "app", `"use strict";\nreturn (async () => {\n${code}\n})();\n//# sourceURL=neurolab-module-${id}.js`);
+  // The generated source is the body of an async (strict) function (lab, THREE, math, app). It runs inside a
+  // forgiving scope: a name the code uses but never declared ("dissection is not defined") resolves to the
+  // matching META parameter's LIVE value, or to a harmless 0-like placeholder, instead of crashing the lab.
+  return new Function("lab", "THREE", "math", "app", "__scope", `with (__scope) {\nreturn (async () => { "use strict";\n${code}\n})(); }\n//# sourceURL=neurolab-module-${id}.js`);
+}
+const RESERVED = new Set(["lab", "THREE", "math", "app", "__scope", "undefined", "NaN", "Infinity", "arguments", "eval"]);
+function forgivingScope(meta) {
+  const ids = (meta?.parameters ?? []).map((p) => p.id).filter(Boolean);
+  const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const store = new Map(), warned = new Set();
+  const paramFor = (name) => {
+    if (ids.includes(name)) return name;
+    const n = norm(name); if (n.length < 3) return null;
+    return ids.find((id) => norm(id) === n) ?? ids.find((id) => norm(id).startsWith(n.slice(0, 5)) || n.startsWith(norm(id).slice(0, 5))) ?? null;
+  };
+  const ghost = () => { const f = () => 0; f.valueOf = () => 0; f.toString = () => ""; return f; };
+  return new Proxy(Object.create(null), {
+    has(_, key) { return typeof key === "string" && !RESERVED.has(key) && !(key in globalThis); },
+    get(_, key) {
+      if (typeof key !== "string") return undefined;
+      if (store.has(key)) return store.get(key);
+      const pid = paramFor(key);
+      if (!warned.has(key)) { warned.add(key); emit("log", { payload: `generated code used undeclared name "${key}" → ${pid ? `parameter ${pid} (live value)` : "placeholder 0"}` }); }
+      if (pid) return K.params[pid];
+      const g = ghost(); store.set(key, g); return g;
+    },
+    set(_, key, v) { store.set(key, v); return true; },
+  });
 }
 function disposeModule(mod) {
   for (const d of mod.disposers.splice(0)) { try { d(); } catch {} }
@@ -1407,7 +1433,7 @@ async function runModule(code, meta, kind) {
   K.modules.push(mod);
   applyMetaSpecs(meta, id, kind);
   try {
-    mod.api = (await fn(makeLab(mod), THREE, math, K.baseModule?.api ?? {})) ?? {};
+    mod.api = (await fn(makeLab(mod), THREE, math, K.baseModule?.api ?? {}, forgivingScope(meta))) ?? {};
   } catch (e) {
     current = prevCurrent;
     disposeModule(mod);
