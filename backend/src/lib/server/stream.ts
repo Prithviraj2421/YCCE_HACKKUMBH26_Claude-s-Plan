@@ -12,9 +12,13 @@ function providerOptions(m: { provider: string; id?: string; offload?: boolean }
   if (m.provider === "anthropic" || m.provider === "ollama") return undefined;
   // offload providers: only gpt-oss understands reasoningEffort reliably; others get their defaults
   if (m.offload) return m.provider === "groq" && /gpt-oss/.test(m.id ?? "") ? { groq: { reasoningEffort: "low" } } : undefined;
-  const effort = process.env[`AI_EFFORT_${role.toUpperCase()}`] || process.env.AI_REASONING_EFFORT || "low";
+  // generation thinks as little as possible (biggest latency cost); models that reject "minimal" are remembered and get "low"
+  let effort = process.env[`AI_EFFORT_${role.toUpperCase()}`] || (role === "generation" ? "minimal" : process.env.AI_REASONING_EFFORT || "low");
+  if (effort === "minimal" && NO_MINIMAL.has(m.id ?? "")) effort = "low";
   return effort === "default" ? undefined : { [m.provider]: { reasoningEffort: effort } };
 }
+const NO_MINIMAL = new Set<string>();
+const rejectsEffort = (e: unknown) => /reasoning_effort|reasoningEffort|thinking_level/i.test(describeError(e));
 
 /** Errors worth falling back on: overload, rate limit, retired/unknown model, network. */
 function isFallbackable(e: any): boolean {
@@ -60,7 +64,9 @@ export function streamModel(role: Role, system: string, messages: ModelMessage[]
         const hedge = new Promise<void>((res) => { hedgeTimer = setTimeout(() => { runs.push(open(chain[1])); res(); }, HEDGE_MS); });
         const winner = await new Promise<{ run: ReturnType<typeof open>; value: string } | null>((resolve) => {
           let pending = 1, done = false;
-          const watch = (run: ReturnType<typeof open>) => run.first.then((value) => { if (!done) { done = true; resolve({ run, value }); } }).catch((e) => { failures.push(`${run.m.id}: ${redact(describeError(e)).match(/HTTP \d+/)?.[0] ?? "error"}`); if (--pending === 0 && !done) { done = true; resolve(null); } });
+          const watch = (run: ReturnType<typeof open>): void => void run.first.then((value) => { if (!done) { done = true; resolve({ run, value }); } }).catch((e) => {
+            if (!done && rejectsEffort(e) && !NO_MINIMAL.has(run.m.id)) { NO_MINIMAL.add(run.m.id); const again = open(run.m); runs.push(again); watch(again); return; }
+            failures.push(`${run.m.id}: ${redact(describeError(e)).match(/HTTP \d+/)?.[0] ?? "error"}`); if (--pending === 0 && !done) { done = true; resolve(null); } });
           watch(runs[0]);
           hedge.then(() => { if (!done) { pending++; watch(runs[1]); } });
           setTimeout(() => { if (!done) { done = true; resolve(null); } }, firstTokenMs + HEDGE_MS);
@@ -82,7 +88,9 @@ export function streamModel(role: Role, system: string, messages: ModelMessage[]
           return;
         }
       }
-      for (const m of chain.slice(tried)) {
+      const rest = chain.slice(tried);
+      for (let mi = 0; mi < rest.length; mi++) {
+        const m = rest[mi];
         let streamErr: unknown = null;
         let emitted = false;
         // first-token deadline: an overloaded model must not stall the demo — abort and fall back
@@ -108,6 +116,7 @@ export function streamModel(role: Role, system: string, messages: ModelMessage[]
         clearTimeout(deadline);
         if (!streamErr && ac.signal.aborted && !emitted) streamErr = ac.signal.reason;
         if (!streamErr) { if (!emitted) c.enqueue(enc.encode(`@@MODEL ${m.id}\n@@ERROR model returned an empty response\n`)); break; }
+        if (!emitted && rejectsEffort(streamErr) && !NO_MINIMAL.has(m.id)) { NO_MINIMAL.add(m.id); mi--; continue; }
         const msg = redact(describeError(streamErr));
         console.error(`[neurolab] ${m.id} failed:`, msg.slice(0, 300));
         if (!emitted && (isFallbackable(streamErr) || m.offload) && m !== chain[chain.length - 1]) {

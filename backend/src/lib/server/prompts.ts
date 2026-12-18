@@ -99,9 +99,9 @@ META schema:
  "parameters": [{ "id":"camelCase", "label":"Label", "unit":"SI unit or ''", "min":0, "max":10, "step":0.1, "default":1, "kind":"number|integer", "description":"physical meaning" }],   // 3–6 meaningful parameters that feed the actual computation
  "measurements": [{ "id":"camelCase", "label":"Label", "unit":"unit", "description":"…" }],   // 3–6 computed outputs
  "equations": [{ "label":"name", "latex":"KaTeX string" }],
- "assumptions": ["explicit modelling assumptions / approximations"],
+ "assumptions": ["plain strings (not objects): explicit modelling assumptions / approximations"],
  "verify": [{ "id":"v1", "measurement":"measurementId", "expr":"math.js expression using parameter ids and measurement ids", "tolerance":0.05, "condition":"when this closed form applies" }],   // 0–3 independent cross-checks evaluated by the host with math.js EVERY ~0.5 s. Each expr must be valid at EVERY instant for the current parameter AND measurement values (it may reference measurement ids, e.g. emf = -turns * dFluxDt, or steadyCurrent = voltage/resistance). Never give a check that only holds at a special moment (e.g. "when z=0"); if none exists, use []. Use pi, e, sqrt, sin…
-  "suggestions": ["4 short what-if situations (2–6 words each, e.g. 'Add air resistance', 'Second planet nearby') that each VISIBLY change the scene when applied"],
+  "suggestions": ["(plain strings, not objects) 4 short what-if situations (2–6 words each, e.g. 'Add air resistance', 'Second planet nearby') that each VISIBLY change the scene when applied"],
  "narration": { "intro": "2–3 short spoken sentences introducing the concept to a student (plain text, no LaTeX, no symbols like Ω — say ohms)", "parameters": { "<paramId>": "one spoken sentence: what this control physically is and what the learner will see when increasing it" } }
 }
 Each parameter may also carry "target": "<objectId passed to lab.register>" naming the 3D part it physically controls (it is highlighted while explained).

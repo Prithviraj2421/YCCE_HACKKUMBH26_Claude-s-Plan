@@ -38,11 +38,61 @@ async function post(path: string, body: unknown, signal?: AbortSignal) {
 }
 
 // ------------------------------------------------------------------ validation
+/** Text for a value the model wrote as an object where the schema wants a string ({text:…}, {title, description}, …). */
+function asText(v: any): string {
+  if (v == null) return "";
+  if (typeof v !== "object") return String(v);
+  if (Array.isArray(v)) return v.map(asText).filter(Boolean).join("; ");
+  for (const k of ["text", "title", "label", "name", "prompt", "description", "statement", "value", "content"]) if (typeof v[k] === "string" && v[k]) {
+    const extra = ["description", "effect", "detail", "reason"].find((e) => e !== k && typeof v[e] === "string" && v[e]);
+    return extra ? `${v[k]} — ${v[extra]}` : v[k];
+  }
+  return Object.values(v).filter((x) => typeof x === "string" || typeof x === "number").join(" — ");
+}
+/**
+ * Lenient META: the model's cosmetic slips (an object where a string belongs, a number as text, one malformed
+ * optional entry) are repaired or dropped instead of failing the whole generation. Only an unusable core
+ * (no parameters/measurements structure at all) still fails.
+ */
+const OPTIONAL_KEYS = new Set(["concept", "summary", "domain", "render", "equations", "assumptions", "verify", "suggestions", "interactions", "narration"]);
+export function coerceMeta(raw: any) {
+  const m: any = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  if (typeof m.title !== "string" || !m.title.trim()) m.title = asText(m.title) || asText(m.concept) || "Interactive experiment";
+  let r = AppMeta.safeParse(m);
+  for (let round = 0; round < 40 && !r.success; round++) {
+    const iss = r.error.issues[0];
+    const path = iss.path as (string | number)[];
+    let parent: any = m;
+    for (const k of path.slice(0, -1)) parent = parent?.[k];
+    const key = path[path.length - 1];
+    const cur = parent?.[key];
+    const msg = iss.message;
+    let fixed = false;
+    if (parent && key !== undefined) {
+      if (/expected string/i.test(msg) && cur !== undefined) { parent[key] = asText(cur); fixed = true; }
+      else if (/expected number/i.test(msg) && cur != null && Number.isFinite(parseFloat(cur))) { parent[key] = parseFloat(cur); fixed = true; }
+      else if (/expected array/i.test(msg) && cur != null && typeof cur !== "object") { parent[key] = [cur]; fixed = true; }
+      else if (/expected array/i.test(msg) && cur && typeof cur === "object" && !Array.isArray(cur)) { parent[key] = Object.values(cur); fixed = true; }
+      else if (/expected boolean/i.test(msg) && cur != null) { parent[key] = cur === true || cur === "true" || cur === 1; fixed = true; }
+    }
+    if (!fixed) {
+      // drop the offending optional entry (or the whole optional field); a broken measurement is dropped too
+      const top = path[0];
+      if (path.length >= 2 && Array.isArray(m[top]) && typeof path[1] === "number" && (OPTIONAL_KEYS.has(String(top)) || top === "measurements")) m[top].splice(path[1] as number, 1);
+      else if (OPTIONAL_KEYS.has(String(top))) delete m[top];
+      else if (path.length >= 3 && top === "parameters" && path[2] !== "id" && parent && key !== undefined && !["min", "max", "default"].includes(String(key))) delete parent[key];
+      else break; // core parameter data is unusable — report it
+    }
+    r = AppMeta.safeParse(m);
+  }
+  return r;
+}
+
 export function validateArtifact(metaText: string | undefined, code: string | undefined) {
   const issues: string[] = [];
   let meta: AppMeta | null = null;
   try {
-    const parsed = AppMeta.safeParse(parseMetaJson(metaText ?? ""));
+    const parsed = coerceMeta(parseMetaJson(metaText ?? ""));
     if (parsed.success) meta = parsed.data; else issues.push("META schema: " + parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")} ${i.message}`).join("; "));
   } catch (e) { issues.push("META is not valid JSON: " + (e as Error).message); }
   if (!code || code.length < 40) issues.push("CODE section missing or empty");
