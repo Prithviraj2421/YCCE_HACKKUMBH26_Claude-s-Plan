@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, type ThreeElements } from '@react-three/fiber'
+import { Billboard } from '@react-three/drei'
+import * as THREE from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { GLOW_FRAG, GLOW_VERT, SPECIMEN_FRAG, SPECIMEN_VERT } from './hero/shaders'
+import { ArmillaryRing, type RingSpec } from './hero/ArmillaryRing'
+
+export type SpecimenQuality = 'low' | 'mid' | 'high'
+
+/**
+ * Tunable look of the specimen. Colours are the design-system tokens
+ * (obsidian body, porcelain lines, champagne accent).
+ */
+export const SPECIMEN_PARAMS = {
+  radius: 1.08,
+  /** displacement amplitude relative to radius */
+  amplitude: 0.13,
+  /** spatial frequency of the noise field */
+  frequency: 1.35,
+  /** noise evolution speed (field units / s) */
+  timeSpeed: 0.055,
+  /** iso-contour levels per unit of displacement height (at rest) */
+  contourDensity: 7.5,
+  /** extra contour density at full push-in (multiplier added) */
+  contourDensityPush: 2.6,
+  lineAlpha: 0.95,
+  rimStrength: 0.55,
+  /** icosphere subdivision per quality tier (tris = 20 * (d+1)^2) */
+  detail: { low: 22, mid: 44, high: 64 } as Record<SpecimenQuality, number>,
+  colors: {
+    body: '#0b0c0d',
+    line: '#edece7',
+    rim: '#e3d8be',
+    accent: '#c9b88f',
+    glow: '#d9cfb6',
+  },
+  /** view-space key light direction (upper left, slightly front) */
+  light: [-0.55, 0.65, 0.55] as [number, number, number],
+  glow: { size: 6.4, opacity: 0.16 },
+  /** slow precession of the whole armillary (rad/s) */
+  armillaryPrecession: 0.018,
+  rings: [
+    { radius: 1.62, tilt: [1.2, 0.18, 0], color: '#c9b88f', opacity: 0.62, speed: 0.045, beadSpeed: 0.11, ticks: 180, spread: 0.85 },
+    { radius: 1.86, tilt: [0.32, 0.95, 0.2], color: '#edece7', opacity: 0.2, speed: -0.03, beadSpeed: -0.08, ticks: 240, spread: 1.25 },
+    { radius: 2.12, tilt: [-0.62, -0.42, 1.1], color: '#edece7', opacity: 0.13, speed: 0.02, beadSpeed: 0.06, ticks: 300, spread: 1.7 },
+  ] as RingSpec[],
+}
+
+export type ScientificSpecimenProps = {
+  /** 0..1 scroll push-in. Use for static or React-driven progress. */
+  progress?: number
+  /**
+   * Alternative to `progress` for per-frame driven values (no re-renders).
+   * When provided it takes precedence.
+   */
+  progressRef?: { current: number }
+  /** Overall brightness of lines/rim/glow, 0..1+. Default 1. */
+  intensity?: number
+  quality?: SpecimenQuality
+  /** Nearly static surface, frozen rings. */
+  reduced?: boolean
+  /** Hide the armillary rings (e.g. for tiny thumbnails). */
+  rings?: boolean
+} & Omit<ThreeElements['group'], 'children' | 'ref'>
+
+/** Builds an indexed unit icosphere (no uv/normal; the shader derives both). */
+function useIcosphere(detail: number) {
+  const geo = useMemo(() => {
+    const g = new THREE.IcosahedronGeometry(1, detail)
+    g.deleteAttribute('normal')
+    g.deleteAttribute('uv')
+    const merged = mergeVertices(g, 1e-5)
+    g.dispose()
+    merged.computeBoundingSphere()
+    if (merged.boundingSphere) merged.boundingSphere.radius = 1.6
+    return merged
+  }, [detail])
+  useEffect(() => () => geo.dispose(), [geo])
+  return geo
+}
+
+/**
+ * "Specimen 001": a slowly evolving topological surface drawn with
+ * topographic iso-contours, ringed by a precision armillary and a faint glow.
+ * Self-contained R3F group — camera control lives in CameraController.
+ */
+export function ScientificSpecimen({
+  progress = 0,
+  progressRef,
+  intensity = 1,
+  quality = 'mid',
+  reduced = false,
+  rings = true,
+  ...group
+}: ScientificSpecimenProps) {
+  const P = SPECIMEN_PARAMS
+  const geometry = useIcosphere(P.detail[quality])
+  const smooth = useRef(progressRef?.current ?? progress)
+  const propProgress = useRef(progress)
+  propProgress.current = progress
+  const armillary = useRef<THREE.Group>(null)
+  const core = useRef<THREE.Group>(null)
+
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: SPECIMEN_VERT,
+        fragmentShader: SPECIMEN_FRAG,
+        uniforms: {
+          uTime: { value: Math.random() * 40 },
+          uAmp: { value: P.amplitude },
+          uFreq: { value: P.frequency },
+          uRadius: { value: P.radius },
+          uBody: { value: new THREE.Color(P.colors.body) },
+          uLine: { value: new THREE.Color(P.colors.line) },
+          uRim: { value: new THREE.Color(P.colors.rim) },
+          uAccent: { value: new THREE.Color(P.colors.accent) },
+          uLight: { value: new THREE.Vector3(...P.light).normalize() },
+          uDensity: { value: P.contourDensity },
+          uLineAlpha: { value: P.lineAlpha },
+          uRimStrength: { value: P.rimStrength },
+          uFade: { value: 1 },
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  const glow = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: GLOW_VERT,
+        fragmentShader: GLOW_FRAG,
+        uniforms: { uColor: { value: new THREE.Color(P.colors.glow) }, uOpacity: { value: P.glow.opacity } },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  const plane = useMemo(() => new THREE.PlaneGeometry(1, 1), [])
+  useEffect(
+    () => () => {
+      material.dispose()
+      glow.dispose()
+      plane.dispose()
+    },
+    [material, glow, plane],
+  )
+
+  const timeScale = reduced ? 0.06 : 1
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const target = progressRef ? progressRef.current : propProgress.current
+    smooth.current += (target - smooth.current) * (1 - Math.exp(-dt * 5))
+    const p = smooth.current
+    const u = material.uniforms
+    u.uTime.value += dt * P.timeSpeed * timeScale
+    u.uDensity.value = P.contourDensity * (1 + P.contourDensityPush * p * p)
+    u.uLineAlpha.value = P.lineAlpha * intensity
+    u.uRimStrength.value = P.rimStrength * intensity * (1 - p * 0.5)
+    glow.uniforms.uOpacity.value = P.glow.opacity * intensity * (1 - p * 0.7)
+    if (core.current && !reduced) core.current.rotation.y += dt * 0.025
+    if (armillary.current && !reduced) {
+      armillary.current.rotation.y += dt * P.armillaryPrecession
+      armillary.current.rotation.x = Math.sin(u.uTime.value * 1.3) * 0.04
+    }
+  })
+
+  return (
+    <group {...group}>
+      <Billboard>
+        <mesh geometry={plane} material={glow} scale={P.glow.size} position={[0, 0, -0.4]} renderOrder={-1} />
+      </Billboard>
+      <group ref={core}>
+        <mesh geometry={geometry} material={material} />
+      </group>
+      {rings && (
+        <group ref={armillary}>
+          {P.rings.map((r, i) => (
+            <ArmillaryRing key={i} {...r} progress={smooth} timeScale={reduced ? 0 : 1} />
+          ))}
+        </group>
+      )}
+    </group>
+  )
+}

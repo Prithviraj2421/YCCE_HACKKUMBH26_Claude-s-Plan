@@ -1,0 +1,172 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   AXIOM DESIGN SYSTEM
+   Neutral obsidian / porcelain, one muted champagne accent.
+   ~90% neutral. Natural colour only inside visualisations.
+------------------------------------------------------------------- */
+@theme {
+  --color-obsidian: #090a0b;
+  --color-graphite: #151719;
+  --color-surface: #202224;
+  --color-hairline: #2a2d30;
+  --color-porcelain: #edece7;
+  --color-stone: #92958f;
+  --color-ash: #5e615d;
+  --color-accent: #c9b88f; /* muted champagne */
+  --color-accent-dim: #8a7d5f;
+  /* specimen colours — only for visualisations */
+  --color-sci-blood: #b0473f;
+  --color-sci-vein: #5a6f8f;
+  --color-sci-sage: #8fa58c;
+
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  --text-display: clamp(3.25rem, 8.4vw, 8.5rem);
+  --text-display--line-height: 0.92;
+  --text-display--letter-spacing: -0.035em;
+  --text-headline: clamp(2.4rem, 5.2vw, 4.75rem);
+  --text-headline--line-height: 0.98;
+  --text-headline--letter-spacing: -0.025em;
+  --text-title: clamp(1.6rem, 2.6vw, 2.4rem);
+  --text-title--line-height: 1.08;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1.2;
+
+  --ease-cinema: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-precise: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-obsidian);
+    color: var(--color-porcelain);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  body {
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 40%, transparent);
+    color: var(--color-porcelain);
+  }
+  :focus-visible {
+    outline: 1px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* scientific annotation label: mono, uppercase, tracked */
+  .annot {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-stone);
+  }
+  /* hairline rule */
+  .rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-hairline) 12%, var(--color-hairline) 88%, transparent);
+  }
+  /* Fine film grain overlay used across the page */
+  .grain::after {
+    content: '';
+    position: fixed;
+    inset: -50%;
+    pointer-events: none;
+    z-index: 60;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  /* Panel surface — used sparingly, not everything is a card */
+  .panel {
+    background: color-mix(in oklab, var(--color-graphite) 82%, transparent);
+    border: 1px solid var(--color-hairline);
+    border-radius: 14px;
+  }
+  /* Measurement ticks along an edge */
+  .ticks {
+    background-image: repeating-linear-gradient(90deg, var(--color-hairline) 0 1px, transparent 1px 8px);
+    height: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* precision range input */
+.axiom-range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-hairline) var(--pct));
+}
+.axiom-range::-moz-range-track {
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-hairline) var(--pct));
+}
+.axiom-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -6px;
+  height: 13px;
+  width: 13px;
+  border-radius: 999px;
+  background: var(--color-obsidian);
+  border: 1px solid var(--color-porcelain);
+  transition: transform 0.3s var(--ease-cinema);
+}
+.axiom-range::-moz-range-thumb {
+  height: 13px;
+  width: 13px;
+  border-radius: 999px;
+  background: var(--color-obsidian);
+  border: 1px solid var(--color-porcelain);
+}
+.axiom-range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+/* thin, quiet scrollbars for inner panels (page scrollbar included) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 999px;
+}
