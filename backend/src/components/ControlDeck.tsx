@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Gauge, Scan, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { useLab } from "@/lib/store";
-import { command, setParam } from "@/lib/orchestrator";
+import { command, setParam, mutate } from "@/lib/orchestrator";
 import { fmt } from "@/lib/proof";
 import type { ParamSpec } from "@/lib/contracts";
 import { Tex } from "./RichText";
@@ -15,7 +15,7 @@ export function ControlDeck() {
       <Transport />
       <div className="grid min-h-0 flex-1 grid-cols-1 divide-line overflow-auto md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:divide-x xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
         <section className="min-h-0 overflow-auto p-3">
-          <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate2">Parameters</h3>
+          <div className="mb-2 flex items-center gap-2"><h3 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate2">Parameters</h3>{app && <AddParam />}</div>
           {specs.length === 0 && <p className="text-xs text-slate2">Parameters appear as soon as the scientific model is generated.</p>}
           <div className="grid grid-cols-1 gap-x-5 gap-y-2.5 xl:grid-cols-2">
             {specs.map((p) => <ParamControl key={p.id} spec={p} />)}
@@ -170,6 +170,43 @@ function ProofSummary() {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * Learner-defined parameter: the AI wires it into the real science of the running model (in-place mutation).
+ * If it genuinely affects the system, the computation AND the 3D model change; if not, it says so honestly.
+ */
+function AddParam() {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", unit: "", min: "0", max: "10", def: "" });
+  const busy = useLab((s) => s.status === "mutating" || s.status === "generating" || s.status === "repairing");
+  const go = () => {
+    const name = f.name.trim();
+    if (!name) return;
+    const min = Number(f.min), max = Number(f.max);
+    const range = Number.isFinite(min) && Number.isFinite(max) && max > min ? `${min} to ${max}` : "a sensible range";
+    setOpen(false); setF({ name: "", unit: "", min: "0", max: "10", def: "" });
+    void mutate(`Add a new learner-defined parameter "${name}"${f.unit.trim() ? ` in ${f.unit.trim()}` : ""} with range ${range}${f.def.trim() ? `, default ${f.def.trim()}` : ""}. Wire it into the REAL science of this model: if it genuinely affects this system, make it change the computation AND visibly change the 3D model (shape, colour, motion, flow, particles), and add a measurement or plot that shows its effect. If it has no real scientific effect on this system, still add the control but keep it inert and use lab.say to explain honestly why it does not matter here. Never invent an effect.`);
+  };
+  const inp = "rounded border border-line bg-void px-1.5 py-1 text-[11px] outline-none focus:border-cyan";
+  return (
+    <div className="relative">
+      <button disabled={busy} onClick={() => setOpen((o) => !o)} className="rounded-full border border-line px-2 py-0.5 text-[10px] text-cyan hover:border-cyan disabled:opacity-40" data-testid="add-param" title="Add your own parameter — the AI wires it into the model">+ Add parameter</button>
+      {open && (
+        <div className="absolute left-0 top-6 z-30 w-64 space-y-1.5 rounded-lg border border-line bg-deep p-2.5 shadow-2xl">
+          <input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="Name, e.g. Cigarettes per day" className={`${inp} w-full`} />
+          <div className="grid grid-cols-4 gap-1">
+            <input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="unit" className={inp} />
+            <input value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} placeholder="min" className={inp} />
+            <input value={f.max} onChange={(e) => setF({ ...f, max: e.target.value })} placeholder="max" className={inp} />
+            <input value={f.def} onChange={(e) => setF({ ...f, def: e.target.value })} placeholder="start" className={inp} />
+          </div>
+          <p className="text-[10px] text-slate2">The AI adds it to the running model. If it really matters here, the 3D model and numbers change; if not, it tells you why.</p>
+          <button onClick={go} disabled={!f.name.trim()} className="w-full rounded bg-cyan/15 py-1 text-[11px] text-cyan hover:bg-cyan/25 disabled:opacity-40">Add &amp; wire into the model</button>
+        </div>
+      )}
     </div>
   );
 }

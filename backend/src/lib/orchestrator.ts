@@ -6,6 +6,7 @@ import { parseFrames, parseMetaJson, readStream, splitModel } from "./frames";
 import { useLab, GEN_STAGES } from "./store";
 import { runtimeHost } from "./runtime/host";
 import "./aitrace";
+import { onHoloTelemetry } from "./holo/engine";
 import { runVerify } from "./proof";
 import { openIntroPending, runNarration, stopNarration, narrationActive, liveNarrate } from "./narrator";
 
@@ -100,6 +101,10 @@ export function handleTelemetry(t: Telemetry) {
     case "boundary-reached":
       s.log("telemetry", `boundary-reached ${t.key} = ${fmtv(t.value)} ${t.unit ?? ""} (${t.boundary})`, t);
       if (t.origin === "host" || t.origin === "sandbox-ui") scheduleReaction(t, true);
+      return;
+    case "holo":
+      onHoloTelemetry(t.payload);
+      if (t.payload?.event !== "hover") s.log("telemetry", `holo ${t.payload?.event}${t.payload?.name ? " " + t.payload.name : ""}`, t.payload);
       return;
     case "object-selected":
       s.set({ selected: t.payload });

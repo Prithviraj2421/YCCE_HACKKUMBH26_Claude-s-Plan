@@ -5,7 +5,7 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   AXIOM DESIGN SYSTEM
+   DRISHYAOS DESIGN SYSTEM
    Light paper / ink, one bronze accent. Token names kept from the dark
    theme: obsidian = paper background, porcelain = ink text.
    ~90% neutral. Natural colour only inside visualisations.
@@ -127,15 +127,15 @@
 }
 
 /* precision range input */
-.axiom-range::-webkit-slider-runnable-track {
+.drishya-range::-webkit-slider-runnable-track {
   height: 1px;
   background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-hairline) var(--pct));
 }
-.axiom-range::-moz-range-track {
+.drishya-range::-moz-range-track {
   height: 1px;
   background: linear-gradient(90deg, var(--color-accent) var(--pct), var(--color-hairline) var(--pct));
 }
-.axiom-range::-webkit-slider-thumb {
+.drishya-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   margin-top: -6px;
   height: 13px;
@@ -145,14 +145,14 @@
   border: 1px solid var(--color-porcelain);
   transition: transform 0.3s var(--ease-cinema);
 }
-.axiom-range::-moz-range-thumb {
+.drishya-range::-moz-range-thumb {
   height: 13px;
   width: 13px;
   border-radius: 999px;
   background: var(--color-obsidian);
   border: 1px solid var(--color-porcelain);
 }
-.axiom-range:hover::-webkit-slider-thumb {
+.drishya-range:hover::-webkit-slider-thumb {
   transform: scale(1.2);
 }
 

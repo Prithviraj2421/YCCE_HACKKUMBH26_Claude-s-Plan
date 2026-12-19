@@ -171,7 +171,7 @@ export function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="axiom-range h-4 w-full cursor-pointer appearance-none bg-transparent"
+        className="drishya-range h-4 w-full cursor-pointer appearance-none bg-transparent"
         style={{ ['--pct' as string]: `${pct}%` }}
       />
     </label>

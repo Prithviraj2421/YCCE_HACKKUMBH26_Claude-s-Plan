@@ -16,6 +16,7 @@
         "@ai-sdk/openai-compatible": "^3.0.109",
         "@base-ui/react": "^1.9.0",
         "@excalidraw/excalidraw": "^0.18.1",
+        "@mediapipe/tasks-vision": "^0.10.21",
         "ai": "^7.1.14",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",

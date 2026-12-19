@@ -1,7 +1,7 @@
-# Axiom — cinematic STEM learning landing page
+# DrishyaOS — cinematic STEM learning landing page
 
 Prototype landing page for an AI-powered interactive STEM learning platform
-(YCCE Hackkumbh · Education · ED01). *Axiom* is a working name.
+(YCCE Hackkumbh · Education · ED01). *DrishyaOS* is a working name.
 
 > Don't just explain knowledge. Let students experience it.
 

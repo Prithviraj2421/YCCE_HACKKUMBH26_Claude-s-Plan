@@ -1,0 +1,158 @@
+[
+  {
+    "area": "Earth science",
+    "prompt": "Why Earth has seasons: axial tilt and sunlight angle over a year",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 16,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Earth's Seasons: Axial Tilt",
+    "firstTokenS": 6.04,
+    "ttiS": 14.11,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 3,
+    "measurements": 2,
+    "equations": 2,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 11,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 3,
+    "paramDetail": [
+      {
+        "id": "axialTilt",
+        "moved": true
+      },
+      {
+        "id": "dayOfYear",
+        "moved": true
+      },
+      {
+        "id": "latitude",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 3,
+    "namedParts": 0,
+    "totalS": 39.2
+  },
+  {
+    "area": "Chemistry",
+    "prompt": "Le Chatelier's principle for the ammonia equilibrium N2 + 3H2 ⇌ 2NH3 with temperature and pressure",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.4
+  },
+  {
+    "area": "Biology",
+    "prompt": "How a kidney nephron filters blood",
+    "codeGenCalls": 2,
+    "reachedReady": true,
+    "wallToReadyS": 33.6,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Nephron Filtration Dynamics",
+    "firstTokenS": 7.08,
+    "ttiS": 27.12,
+    "repairsAttempted": 1,
+    "repairsSucceeded": 1,
+    "runtimeErrors": 1,
+    "params": 4,
+    "measurements": 2,
+    "equations": 1,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 8,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 4,
+    "paramDetail": [
+      {
+        "id": "bloodPressure",
+        "moved": true
+      },
+      {
+        "id": "proteinConcentration",
+        "moved": true
+      },
+      {
+        "id": "filtrationCoeff",
+        "moved": true
+      },
+      {
+        "id": "bowmansPressure",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 9,
+    "namedParts": 6,
+    "totalS": 59.6
+  },
+  {
+    "area": "Mathematics",
+    "prompt": "Bayes' theorem with an email spam filter example",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.goto: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://localhost:3001/\", waiting until \"networkidle\"\u001b[22m\n",
+    "totalS": 30
+  },
+  {
+    "area": "Engineering",
+    "prompt": "Four-stroke petrol engine cycle with piston, valves and crankshaft",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 20.2,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Four-Stroke Engine Cycle",
+    "firstTokenS": 6.46,
+    "ttiS": 15.5,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 4,
+    "measurements": 4,
+    "equations": 2,
+    "proofsTotal": 2,
+    "proofsPass": 1,
+    "proofsFail": 0,
+    "fps": 11,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 4,
+    "paramDetail": [
+      {
+        "id": "rpm",
+        "moved": true
+      },
+      {
+        "id": "crankRadius",
+        "moved": true
+      },
+      {
+        "id": "compressionRatio",
+        "moved": true
+      },
+      {
+        "id": "ignitionTiming",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 5,
+    "namedParts": 0,
+    "totalS": 46.2
+  }
+]

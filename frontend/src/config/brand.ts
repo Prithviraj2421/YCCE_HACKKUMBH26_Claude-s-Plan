@@ -3,7 +3,7 @@
  * Nothing else in the codebase hard-codes the product name.
  */
 export const brand = {
-  name: 'Axiom',
+  name: 'DrishyaOS',
   tagline: 'Understand the unseen.',
   /** Tagline split for the hero's composed line breaks. */
   taglineLines: ['Understand', 'the unseen.'],

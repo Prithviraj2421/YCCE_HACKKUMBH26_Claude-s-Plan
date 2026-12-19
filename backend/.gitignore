@@ -43,3 +43,6 @@ next-env.d.ts
 !.env.example
 /public/vendor
 /public/mathlive
+
+# HoloLab (copied/downloaded by scripts/vendor.mjs)
+/public/mediapipe/

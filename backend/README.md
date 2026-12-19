@@ -1,4 +1,4 @@
-# NeuroLab OS
+# DrishyaOS
 
 **A self-evolving generative AI learning OS.** *Don't just learn the universe. Interact with it.*
 HackKumbh 2026 · Problem ED-01 (Live-Mutating Generative UI Learning OS) · Pure software.

@@ -1,0 +1,86 @@
+[
+  {
+    "area": "Chemistry",
+    "prompt": "Le Chatelier's principle for the ammonia equilibrium N2 + 3H2 ⇌ 2NH3 with temperature and pressure",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 14.8,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Haber Process Equilibrium",
+    "firstTokenS": 6.75,
+    "ttiS": 14.02,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 2,
+    "measurements": 3,
+    "equations": 2,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 10,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 2,
+    "paramDetail": [
+      {
+        "id": "temperature",
+        "moved": true
+      },
+      {
+        "id": "pressure",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 1,
+    "namedParts": 0,
+    "totalS": 35.3
+  },
+  {
+    "area": "Mathematics",
+    "prompt": "Bayes' theorem with an email spam filter example",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 43.5,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Bayesian Spam Filter",
+    "firstTokenS": 41.84,
+    "ttiS": 42.55,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 3,
+    "measurements": 2,
+    "equations": 1,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 13,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 3,
+    "paramDetail": [
+      {
+        "id": "priorSpam",
+        "moved": true
+      },
+      {
+        "id": "likelihoodSpam",
+        "moved": true
+      },
+      {
+        "id": "likelihoodHam",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 4,
+    "namedParts": 0,
+    "totalS": 66.7
+  }
+]

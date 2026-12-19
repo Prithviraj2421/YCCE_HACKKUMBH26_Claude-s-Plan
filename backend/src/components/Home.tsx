@@ -82,7 +82,7 @@ export function Home() {
             <div className="absolute inset-1.5 rounded-full border border-violet/70" />
             <div className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber shadow-[0_0_10px_#FFB454]" />
           </div>
-          <span className="font-heading text-lg font-semibold tracking-wide">Axiom</span>
+          <span className="font-heading text-lg font-semibold tracking-wide">DrishyaOS</span>
         </div>
         <h1 className="text-center font-heading text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
           Don&apos;t just learn the universe.<br /><span className="bg-gradient-to-r from-cyan via-violet to-amber bg-clip-text text-transparent">Interact with it.</span>

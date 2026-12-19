@@ -73,6 +73,7 @@ export interface GeneratedApp {
 
 // ---------- Telemetry (sandbox → host) ----------
 export type TelemetryType =
+  | "holo"
   | "runtime-ready"
   | "interactive"
   | "state-changed"
@@ -131,6 +132,7 @@ export const COMMANDS = [
   "emphasize",
   "asset-data",
   "fit",
+  "holo",
 ] as const;
 export type CommandType = (typeof COMMANDS)[number];
 

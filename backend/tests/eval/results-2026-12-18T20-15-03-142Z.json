@@ -1,0 +1,254 @@
+[
+  {
+    "area": "Physics",
+    "prompt": "Doppler effect: an ambulance siren moving past a listener, with source speed and siren frequency controls",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 17.1,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Doppler Effect Siren",
+    "firstTokenS": 6.13,
+    "ttiS": 14.13,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 2,
+    "measurements": 2,
+    "equations": 1,
+    "proofsTotal": 2,
+    "proofsPass": 1,
+    "proofsFail": 0,
+    "fps": 11,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 2,
+    "paramDetail": [
+      {
+        "id": "sourceSpeed",
+        "moved": true
+      },
+      {
+        "id": "sirenFrequency",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 4,
+    "namedParts": 0,
+    "totalS": 37.6
+  },
+  {
+    "area": "Earth science",
+    "prompt": "Why Earth has seasons: axial tilt and sunlight angle over a year",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.4
+  },
+  {
+    "area": "Chemistry",
+    "prompt": "Titration curve of a strong acid with a strong base, with concentration controls",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 19.1,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Strong Acid-Base Titration",
+    "firstTokenS": 6.68,
+    "ttiS": 14.99,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 4,
+    "measurements": 2,
+    "equations": 2,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 10,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 4,
+    "paramDetail": [
+      {
+        "id": "acidConc",
+        "moved": true
+      },
+      {
+        "id": "acidVol",
+        "moved": true
+      },
+      {
+        "id": "baseConc",
+        "moved": true
+      },
+      {
+        "id": "titrantAdded",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 3,
+    "namedParts": 0,
+    "totalS": 45.1
+  },
+  {
+    "area": "Chemistry",
+    "prompt": "Le Chatelier's principle for the ammonia equilibrium N2 + 3H2 ⇌ 2NH3 with temperature and pressure",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.4
+  },
+  {
+    "area": "Biology",
+    "prompt": "How enzyme reaction rate depends on temperature and substrate concentration",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 16.2,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Enzyme Kinetics Lab",
+    "firstTokenS": 6.95,
+    "ttiS": 11.96,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 2,
+    "measurements": 1,
+    "equations": 2,
+    "proofsTotal": 2,
+    "proofsPass": 1,
+    "proofsFail": 0,
+    "fps": 9,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 2,
+    "paramDetail": [
+      {
+        "id": "substrateConcentration",
+        "moved": true
+      },
+      {
+        "id": "temperature",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 1,
+    "namedParts": 0,
+    "totalS": 36.7
+  },
+  {
+    "area": "Biology",
+    "prompt": "How a kidney nephron filters blood",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.5
+  },
+  {
+    "area": "Mathematics",
+    "prompt": "Fourier series approximating a square wave as more terms are added",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 17.3,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "Fourier Series Synthesizer",
+    "firstTokenS": 6.66,
+    "ttiS": 12.21,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 3,
+    "measurements": 2,
+    "equations": 1,
+    "proofsTotal": 2,
+    "proofsPass": 2,
+    "proofsFail": 0,
+    "fps": 12,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 3,
+    "paramDetail": [
+      {
+        "id": "numTerms",
+        "moved": true
+      },
+      {
+        "id": "frequency",
+        "moved": true
+      },
+      {
+        "id": "amplitude",
+        "moved": true
+      }
+    ],
+    "scene3d": true,
+    "parts": 0,
+    "namedParts": 0,
+    "totalS": 40.5
+  },
+  {
+    "area": "Mathematics",
+    "prompt": "Bayes' theorem with an email spam filter example",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.4
+  },
+  {
+    "area": "Computer science",
+    "prompt": "Binary search tree insertion and in-order traversal",
+    "codeGenCalls": 1,
+    "reachedReady": true,
+    "wallToReadyS": 17.2,
+    "status": "ready",
+    "model": "gemini/gemini-3.1-flash-lite",
+    "render": "three",
+    "title": "BST Explorer",
+    "firstTokenS": 4.99,
+    "ttiS": 12.95,
+    "repairsAttempted": 0,
+    "repairsSucceeded": 0,
+    "runtimeErrors": 0,
+    "params": 2,
+    "measurements": 2,
+    "equations": 1,
+    "proofsTotal": 1,
+    "proofsPass": 1,
+    "proofsFail": 0,
+    "fps": 12,
+    "nonFinite": 0,
+    "success": true,
+    "paramsResponsive": 0,
+    "paramDetail": [
+      {
+        "id": "insertValue",
+        "moved": false
+      },
+      {
+        "id": "animationSpeed",
+        "moved": false
+      }
+    ],
+    "scene3d": true,
+    "parts": 0,
+    "namedParts": 0,
+    "totalS": 37.6
+  },
+  {
+    "area": "Engineering",
+    "prompt": "Four-stroke petrol engine cycle with piston, valves and crankshaft",
+    "codeGenCalls": 0,
+    "success": false,
+    "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+    "totalS": 31.3
+  }
+]

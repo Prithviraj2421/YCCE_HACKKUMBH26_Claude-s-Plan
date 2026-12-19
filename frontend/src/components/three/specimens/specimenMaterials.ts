@@ -91,7 +91,7 @@ uniform vec3 uAccent;`,
 }`,
       )
   }
-  material.customProgramCacheKey = () => `axiom-tissue-${opts.doubleSide ? 'ds' : 'fs'}`
+  material.customProgramCacheKey = () => `drishya-tissue-${opts.doubleSide ? 'ds' : 'fs'}`
   return { material, uniforms }
 }
 
@@ -116,7 +116,7 @@ export function createOutlineMaterial(width: number) {
       .replace('#include <common>', `#include <common>\nuniform float uOutline;`)
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position) + normalize(normal) * uOutline;`)
   }
-  material.customProgramCacheKey = () => 'axiom-outline'
+  material.customProgramCacheKey = () => 'drishya-outline'
   return { material, uniforms }
 }
 

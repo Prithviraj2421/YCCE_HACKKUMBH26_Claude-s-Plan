@@ -29,3 +29,18 @@ const { SPECIMENS } = await import(pathToFileURL(tmp).href + "?t=" + Date.now())
 writeFileSync(join(root, "public", "runtime", "specimens.json"), JSON.stringify(Object.entries(SPECIMENS).map(([id, [, description]]) => ({ id, description })), null, 1));
 const kb = Math.round(statSync(join(root, "public", "runtime", "bundle.js")).size / 1024);
 console.log(`runtime bundle built (${kb} KB) + mathlive fonts copied`);
+
+// HoloLab: MediaPipe hand tracking served locally (works offline at the venue; not committed to git)
+{
+  const { existsSync } = await import("node:fs");
+  const mp = join(root, "public", "mediapipe");
+  mkdirSync(join(mp, "wasm"), { recursive: true });
+  try { cpSync(join(root, "node_modules", "@mediapipe", "tasks-vision", "wasm"), join(mp, "wasm"), { recursive: true }); } catch { console.warn("mediapipe wasm not found — run npm install"); }
+  const model = join(mp, "hand_landmarker.task");
+  if (!existsSync(model)) {
+    try {
+      const r = await fetch("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task");
+      if (r.ok) { writeFileSync(model, Buffer.from(await r.arrayBuffer())); console.log("hand_landmarker.task downloaded"); }
+    } catch { console.warn("could not download hand_landmarker.task (offline?) — HoloLab camera mode needs it"); }
+  }
+}

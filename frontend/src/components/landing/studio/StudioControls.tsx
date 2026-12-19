@@ -91,7 +91,7 @@ export function StudioControls({ s }: { s: StudioState }) {
               }}
               aria-label="Circulation timeline"
               aria-valuetext={step >= 0 ? `Stage ${step + 1}: ${heartParts[circulationTour[step].part].label}` : 'Not started'}
-              className="axiom-range relative z-10 h-4 w-full cursor-pointer appearance-none bg-transparent"
+              className="drishya-range relative z-10 h-4 w-full cursor-pointer appearance-none bg-transparent"
               style={{ ['--pct' as string]: `${pct}%` }}
             />
             <div aria-hidden className="pointer-events-none absolute inset-x-[6px] top-[11px] flex justify-between">

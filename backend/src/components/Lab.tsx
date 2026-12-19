@@ -17,6 +17,9 @@ import { LanguagePicker } from "./LanguagePicker";
 import { runNarration } from "@/lib/narrator";
 import { Volume2, VolumeX, Megaphone } from "lucide-react";
 import { toggleVoice } from "./Narration";
+import { HoloLab } from "./HoloLab";
+import { Hand } from "lucide-react";
+import { useHolo, openHolo, closeHolo } from "@/lib/holo/engine";
 
 export function Lab() {
   const [sketch, setSketch] = useState(false);
@@ -40,7 +43,7 @@ export function Lab() {
           <Panel defaultSize="72%" minSize="45%">
             <Group orientation="vertical">
               <Panel defaultSize="68%" minSize="30%">
-                <div id="nl-viewport" className="h-full w-full"><Viewport /></div>
+                <div id="nl-viewport" className="relative h-full w-full"><Viewport /><HoloLab /></div>
               </Panel>
               <Separator className="h-1 bg-line/60 transition-colors hover:bg-cyan/60 data-[resize-handle-active]:bg-cyan" />
               <Panel defaultSize="32%" minSize="14%"><ControlDeck /></Panel>
@@ -78,7 +81,7 @@ function TopBar({ onNew, onSketch, onEquation, onPalette }: { onNew: () => void;
     <header className="flex h-11 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-b border-line bg-deep px-3">
       <button onClick={() => set({ view: "home" })} className="flex items-center gap-2" title="Home">
         <div className="relative size-6 rounded-md border border-cyan/50"><div className="absolute inset-1 rounded-full border border-violet/70" /><div className="absolute left-1/2 top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber" /></div>
-        <span className="font-heading text-sm font-semibold">Axiom</span>
+        <span className="font-heading text-sm font-semibold">DrishyaOS</span>
       </button>
       <div className="h-5 w-px bg-line" />
       <div className="min-w-0 max-w-[34vw] truncate font-heading text-sm text-ink" data-testid="experiment-title">{app?.meta.title ?? statusText ?? "New experiment"}</div>
@@ -91,6 +94,7 @@ function TopBar({ onNew, onSketch, onEquation, onPalette }: { onNew: () => void;
         <button className={btn} onClick={onSketch}><PenTool className="size-3.5" /><span className="hidden xl:inline">Sketch</span></button>
         <button className={btn} onClick={onEquation}><Sigma className="size-3.5" /><span className="hidden xl:inline">Equation</span></button>
         <button className={`${btn} ${sci === "running" ? "border-emerald-400/60 text-emerald-300" : ""}`} disabled={!app} onClick={() => runScientist()} data-testid="topbar-scientist"><FlaskConical className="size-3.5" /><span className="hidden xl:inline">AI Scientist</span></button>
+        <HoloButton btn={btn} disabled={!app} />
         <button className={`${btn} ${xray ? "border-violet/70 text-violet" : ""}`} onClick={() => set({ xrayOpen: !xray })} data-testid="topbar-xray"><Bug className="size-3.5" /><span className="hidden lg:inline">X-Ray</span></button>
         <button className={btn} disabled={!app} onClick={() => app && runNarration(app.meta, { replay: true })} title="Explain this experiment again (voice + text walkthrough)" data-testid="explain-again"><Megaphone className="size-3.5" /><span className="hidden 2xl:inline">Explain</span></button>
         <LanguagePicker />
@@ -195,5 +199,14 @@ function Palette({ onClose, openSketch, openComposer }: { onClose: () => void; o
         </div>
       </div>
     </motion.div>
+  );
+}
+
+function HoloButton({ btn, disabled }: { btn: string; disabled: boolean }) {
+  const open = useHolo((s) => s.open);
+  return (
+    <button className={`${btn} ${open ? "border-cyan/70 text-cyan" : ""}`} disabled={disabled} onClick={() => (open ? closeHolo() : void openHolo())} title="HoloLab — inspect, cut and take apart the 3D model with your hands (webcam) or mouse" data-testid="topbar-holo">
+      <Hand className="size-3.5" /><span className="hidden lg:inline">HoloLab</span>
+    </button>
   );
 }

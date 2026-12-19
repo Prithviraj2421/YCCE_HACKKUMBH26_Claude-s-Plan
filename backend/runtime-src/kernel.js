@@ -294,7 +294,7 @@ function scene3d(opts = {}) {
       const id = "auto:" + top.uuid.slice(0, 6);
       if (!K.objects.has(id)) {
         const nm = top.name || top.userData.assetId || top.userData.specimen || hits[0].object.name || (top.isPoints ? "Particle system" : top.geometry?.type?.replace("Geometry", "") || "Object");
-        register(id, top, { name: humanize(nm), role: top.userData.description || (top.isPoints ? "particle visualisation" : "scene object"), description: top.userData.license ? `Asset: ${top.userData.assetId} (${top.userData.license})` : "", props: () => { const b = new THREE.Box3().setFromObject(top); const s = b.getSize(new THREE.Vector3()); return { x: top.position.x, y: top.position.y, z: top.position.z, width: s.x, height: s.y, depth: s.z }; } });
+        register(id, top, { name: humanize(nm), role: top.userData.description || (top.isPoints ? "particle visualisation" : "scene object"), description: top.userData.license ? `3D model "${humanize(top.userData.assetId)}" from the visual library (${top.userData.license})` : "", props: () => { const b = new THREE.Box3().setFromObject(top); const s = b.getSize(new THREE.Vector3()); return { x: top.position.x, y: top.position.y, z: top.position.z, width: s.x, height: s.y, depth: s.z }; } });
         K.objects.get(id).owner = K.modules.find((m) => m.root && (m.root === top.parent))?.id;
       }
       select(id, "scene");
@@ -1192,6 +1192,380 @@ function applySnapshot(s) {
 }
 
 // ------------------------------------------------------------------ commands (host → sandbox)
+// ------------------------------------------------------------------ HoloLab: hand-gesture / mouse manipulation of ANY 3D scene
+// The host does hand tracking and gesture recognition; only high-level intents arrive here ("holo" command).
+// Inspection only: moving/hiding/clipping parts never changes the simulation's parameters or physics.
+const HR = new THREE.Raycaster();
+const HV = new THREE.Vector2();
+const H = {
+  mode: "explore", grab: null, hoverObj: null, hoverBox: null, orig: new Map(), hist: [],
+  clip: null, clipAxis: "x", clipPos: 0.5, clipFlip: false, preview: null,
+  xray: false, xrayOpacity: 0.22, mats: new Map(), isolated: null, hidden: [], explode: 0, zoom: null, mouseFor: null,
+};
+const holoRoots = () => K.modules.map((m) => m.root).filter(Boolean);
+const holoEmit = (event, data = {}) => emit("holo", { payload: { event, mode: H.mode, ...data } });
+const liveObj = (o) => { let p = o; while (p) { if (p === K.three?.scene) return true; p = p.parent; } return false; };
+
+function holoBounds() {
+  const b = new THREE.Box3();
+  for (const r of holoRoots()) r.traverse((o) => { if ((o.isMesh) && o.visible && !o.userData.kernel && !o.userData.holo) b.expandByObject(o); });
+  return b;
+}
+function passesClip(p) { return !H.clip || H.clip.distanceToPoint(p) >= -1e-4; }
+function holoHit(nx, ny) {
+  const T = K.three; if (!T) return null;
+  HV.set(nx, ny); HR.setFromCamera(HV, T.camera);
+  const hits = HR.intersectObjects(holoRoots(), true);
+  return hits.find((h) => h.object.isMesh && h.object.visible && !h.object.userData.kernel && !h.object.userData.holo && passesClip(h.point) && visibleChain(h.object)) ?? null;
+}
+function visibleChain(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+/** The most specific meaningful component: a named mesh (asset part), a registered object, or the top-level part. */
+function holoPart(obj) {
+  const roots = holoRoots();
+  let o = obj;
+  while (o.parent && !roots.includes(o.parent) && !o.name && o.userData.labId === undefined) o = o.parent;
+  return o;
+}
+const partName = (o) => humanize(String(o.name || o.userData.assetId || o.geometry?.type?.replace("Geometry", "") || "part").replace(/^VH_[MF]_/, "").replace(/^(mesh|node|object)[_-]?\d*$/i, "part"));
+function partId(o) {
+  if (o.userData.labId !== undefined && K.objects.has(o.userData.labId)) return o.userData.labId;
+  const id = "part:" + o.uuid.slice(0, 8);
+  if (!K.objects.has(id)) {
+    // readable context: the whole object this part belongs to (its registered parent, else the library model)
+    let a = o.parent; while (a && !(a.userData.labId !== undefined && K.objects.has(a.userData.labId)) && !a.userData.assetId) a = a.parent;
+    const whole = a ? (a.userData.labId !== undefined && K.objects.get(a.userData.labId)?.meta.name) || humanize(a.userData.assetId || "model") : null;
+    register(id, o, { name: partName(o), role: whole ? `part of the ${String(whole).toLowerCase()}` : "component", description: whole ? `This is one part of the ${whole}. Select "Ask tutor" to learn what it does and how it connects to the parts around it.` : "", props: () => { const b = new THREE.Box3().setFromObject(o); const s = b.getSize(new THREE.Vector3()); return { width: s.x, height: s.y, depth: s.z }; } });
+  }
+  return id;
+}
+function remember(o) { if (!H.orig.has(o)) H.orig.set(o, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }); }
+function pushHist(e) { H.hist.push(e); if (H.hist.length > 60) H.hist.shift(); }
+
+/** All separable components (named meshes / registered parts), excluding particles and lines. */
+function holoParts() {
+  const set = new Set();
+  for (const r of holoRoots()) r.traverse((o) => { if (o.isMesh && !o.userData.kernel && !o.userData.holo && !o.isPoints && !o.isLine) set.add(holoPart(o)); });
+  let parts = [...set].filter((o) => !holoRoots().includes(o));
+  // a part that contains another part is an assembly — keep the inner, more specific parts
+  parts = parts.filter((p) => !parts.some((q) => q !== p && isAncestor(p, q)));
+  return parts.slice(0, 80);
+}
+function isAncestor(a, b) { let p = b.parent; while (p) { if (p === a) return true; p = p.parent; } return false; }
+
+function setHover(o) {
+  const T = K.three; if (!T || H.hoverObj === o) return;
+  H.hoverObj = o;
+  if (H.hoverBox) { T.scene.remove(H.hoverBox); H.hoverBox.geometry.dispose(); H.hoverBox.material.dispose(); H.hoverBox = null; }
+  if (o) { H.hoverBox = new THREE.BoxHelper(o, "#FFB454"); H.hoverBox.userData.kernel = true; H.hoverBox.userData.holo = true; T.scene.add(H.hoverBox); }
+  holoEmit("hover", o ? { id: partId(o), name: partName(o) } : { id: null });
+}
+
+// ---- clipping (cross-section) ----
+function applyClip() {
+  const T = K.three; if (!T) return;
+  if (!H.clip) {
+    T.renderer.clippingPlanes = [];
+    if (H.preview) { T.scene.remove(H.preview); H.preview.geometry.dispose(); H.preview.material.dispose(); H.preview = null; }
+    return;
+  }
+  const b = holoBounds(); if (b.isEmpty()) return;
+  const ax = { x: 0, y: 1, z: 2 }[H.clipAxis] ?? 0;
+  const n = new THREE.Vector3().setComponent(ax, H.clipFlip ? 1 : -1);
+  const min = b.min.getComponent(ax), max = b.max.getComponent(ax);
+  const at = min + (max - min) * Math.min(1, Math.max(0, H.clipPos));
+  // keep the side where n·p + c >= 0
+  H.clip.set(n, -n.getComponent(ax) * at);
+  T.renderer.clippingPlanes = [H.clip];
+  const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const w = ax === 0 ? size.z : size.x, h = ax === 1 ? size.z : size.y;
+  if (!H.preview) {
+    H.preview = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: "#58E5FF", transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: "#58E5FF", transparent: true, opacity: 0.8 }));
+    edge.userData.kernel = true; edge.userData.holo = true; H.preview.add(edge);
+    H.preview.userData.kernel = true; H.preview.userData.holo = true;
+    T.scene.add(H.preview);
+  }
+  H.preview.scale.set(w * 1.25 + 0.2, h * 1.25 + 0.2, 1);
+  H.preview.position.copy(c).setComponent(ax, at + n.getComponent(ax) * 0.003);
+  H.preview.rotation.set(ax === 1 ? -Math.PI / 2 : 0, ax === 0 ? Math.PI / 2 : 0, 0);
+}
+
+// ---- x-ray / isolate ----
+function setXray(on, opacity = H.xrayOpacity) {
+  H.xray = on; H.xrayOpacity = opacity;
+  const sel = K.selected && K.objects.get(K.selected)?.obj;
+  for (const r of holoRoots()) r.traverse((o) => {
+    if (!o.isMesh || o.userData.kernel || o.userData.holo) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const keep = sel && (o === sel || isAncestor(sel, o));
+    if (on && !keep && !o.userData.holoXray) {
+      // per-mesh clone so shared materials of the selected part stay solid
+      o.userData.holoXray = o.material;
+      o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { m.transparent = true; m.opacity = Math.min(m.opacity ?? 1, opacity); m.depthWrite = false; }
+    } else if (o.userData.holoXray && (!on || keep)) {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
+      o.material = o.userData.holoXray; delete o.userData.holoXray;
+    } else if (on && o.userData.holoXray) {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.opacity = opacity;
+    }
+    void mats;
+  });
+}
+function setIsolate(on) {
+  for (const o of H.hidden) o.visible = true;
+  H.hidden = []; H.isolated = null;
+  const sel = on && K.selected && K.objects.get(K.selected)?.obj;
+  if (!sel) return false;
+  for (const p of holoParts()) if (p !== sel && !isAncestor(sel, p) && !isAncestor(p, sel) && p.visible) { p.visible = false; H.hidden.push(p); }
+  H.isolated = K.selected;
+  syncLabelVis();
+  return true;
+}
+
+// ---- exploded view ----
+function setExplode(amount) {
+  const parts = holoParts();
+  if (parts.length < 2) return false;
+  H.explode = Math.min(1, Math.max(0, amount));
+  for (const p of parts) remember(p);
+  // centre and radius from the ORIGINAL layout
+  const center = new THREE.Vector3(), tmp = new THREE.Vector3(), wp = new Map();
+  for (const p of parts) { const o = H.orig.get(p); const w = p.parent ? p.parent.localToWorld(o.p.clone()) : o.p.clone(); const b = new THREE.Box3().setFromObject(p); const bc = b.isEmpty() ? w : b.getCenter(tmp.clone()).sub(p.getWorldPosition(new THREE.Vector3())).add(w); wp.set(p, { w, bc }); center.add(bc); }
+  center.multiplyScalar(1 / parts.length);
+  const radius = Math.max(0.5, holoBounds().getSize(tmp).length() * 0.5);
+  for (const p of parts) {
+    const { w, bc } = wp.get(p);
+    const dir = bc.clone().sub(center); if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
+    dir.normalize().multiplyScalar(radius * 0.9 * H.explode);
+    const target = w.clone().add(dir);
+    tweenTo(p, p.parent ? p.parent.worldToLocal(target) : target);
+  }
+  return true;
+}
+
+function restoreAll() {
+  reassemble();
+  H.hist = []; H.explode = 0; H.clip = null; applyClip(); setXray(false); setIsolate(false); setHover(null);
+  fitView({ force: true });
+}
+function undo() {
+  const e = H.hist.pop(); if (!e) return false;
+  if (e.type === "move" && liveObj(e.obj)) tweenTo(e.obj, e.p, e.q);
+  if (e.type === "explode") setExplode(e.prev);
+  if (e.type === "clip") { H.clip = e.prev ? new THREE.Plane() : null; Object.assign(H, { clipAxis: e.axis, clipPos: e.pos, clipFlip: e.flip }); applyClip(); }
+  if (e.type === "xray") setXray(e.prev);
+  if (e.type === "isolate") { if (e.prevSel) select(e.prevSel, "holo"); setIsolate(e.prev); }
+  if (e.type === "camera" && K.three) { K.three.camera.position.copy(e.pos); K.three.controls.target.copy(e.target); }
+  return true;
+}
+
+// ---- grab / drag (hands or mouse) ----
+const DRAG_PLANE = new THREE.Plane();
+function grabStart(nx, ny) {
+  const T = K.three; if (!T) return null;
+  const hit = holoHit(nx, ny);
+  const part = hit ? holoPart(hit.object) : null;
+  if (H.mode === "separate" && part) {
+    remember(part);
+    pushHist({ type: "move", obj: part, p: part.position.clone(), q: part.quaternion.clone() });
+    const wp = part.getWorldPosition(new THREE.Vector3());
+    DRAG_PLANE.setFromNormalAndCoplanarPoint(T.camera.getWorldDirection(new THREE.Vector3()).negate(), hit.point);
+    H.grab = { kind: "part", obj: part, offset: wp.sub(hit.point) };
+    select(partId(part), "holo");
+    holoEmit("grab", { id: partId(part), name: partName(part) });
+    return H.grab;
+  }
+  if (H.mode === "dissect") {
+    if (!H.clip) { pushHist({ type: "clip", prev: false, axis: H.clipAxis, pos: H.clipPos, flip: H.clipFlip }); H.clip = new THREE.Plane(); applyClip(); }
+    else pushHist({ type: "clip", prev: true, axis: H.clipAxis, pos: H.clipPos, flip: H.clipFlip });
+    H.grab = { kind: "clip", pos0: H.clipPos, x0: nx, y0: ny };
+    return H.grab;
+  }
+  // explore / x-ray / separate-on-empty: orbit the camera around the model (the model itself is untouched)
+  pushHist({ type: "camera", pos: T.camera.position.clone(), target: T.controls.target.clone() });
+  const off = T.camera.position.clone().sub(T.controls.target);
+  H.grab = { kind: "orbit", sph: new THREE.Spherical().setFromVector3(off), x0: nx, y0: ny };
+  if (part && H.mode !== "separate") select(partId(part), "holo");
+  K.userMovedCamera = true;
+  return H.grab;
+}
+function grabMove(nx, ny, sens = 1) {
+  const T = K.three, g = H.grab; if (!T || !g) return;
+  if (g.kind === "part") {
+    if (!liveObj(g.obj)) { H.grab = null; return; }
+    HV.set(nx, ny); HR.setFromCamera(HV, T.camera);
+    const p = new THREE.Vector3();
+    if (!HR.ray.intersectPlane(DRAG_PLANE, p)) return;
+    p.add(g.offset);
+    g.obj.position.copy(g.obj.parent ? g.obj.parent.worldToLocal(p) : p);
+  } else if (g.kind === "clip") {
+    const d = H.clipAxis === "y" ? ny - g.y0 : nx - g.x0;
+    H.clipPos = Math.min(1, Math.max(0, g.pos0 + d * 0.6 * sens));
+    applyClip();
+  } else if (g.kind === "orbit") {
+    const s = g.sph.clone();
+    s.theta -= (nx - g.x0) * Math.PI * 1.1 * sens;
+    s.phi = Math.min(Math.PI - 0.05, Math.max(0.05, s.phi + (ny - g.y0) * Math.PI * 0.8 * sens));
+    T.camera.position.copy(T.controls.target).add(new THREE.Vector3().setFromSpherical(s));
+    T.camera.lookAt(T.controls.target);
+  }
+}
+function grabEnd() {
+  const g = H.grab; H.grab = null;
+  if (!g) return;
+  if (g.kind === "part" && liveObj(g.obj)) holoEmit("moved", { id: partId(g.obj), name: partName(g.obj) });
+  if (g.kind === "clip") holoEmit("clip", { axis: H.clipAxis, pos: round(H.clipPos) });
+}
+
+function holoAttachMouse() {
+  const T = K.three; if (!T || H.mouseFor === T.renderer) return;
+  H.mouseFor = T.renderer;
+  const el = T.renderer.domElement;
+  const ndc = (e) => { const r = el.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+  // mouse fallback for Separate / Dissect: left-drag moves a part or the cutting plane (orbit stays on empty space)
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (H.mode !== "separate" && H.mode !== "dissect")) return;
+    const [x, y] = ndc(e);
+    if (H.mode === "separate" && !holoHit(x, y)) return;
+    T.controls.enabled = false;
+    grabStart(x, y);
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", (e) => {
+    const [x, y] = ndc(e);
+    if (H.grab && !T.controls.enabled) grabMove(x, y);
+    else if (H.mode !== "explore" && !e.buttons) { const h = holoHit(x, y); setHover(h ? holoPart(h.object) : null); }
+  });
+  const up = () => { if (!T.controls.enabled) { grabEnd(); T.controls.enabled = true; } };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+}
+
+// ---- part name labels (generic: one label per separable part, attached so it follows the part) ----
+function setPartLabels(on, mode) {
+  for (const l of H.labels ?? []) { l.parent?.remove(l); l.element?.remove(); }
+  H.labels = []; H.labelsOn = !!on;
+  if (mode) H.labelMode = mode;
+  if (!on || !K.three) return 0;
+  for (const p of holoParts().slice(0, 40)) {
+    if (p.children.some((c) => c.isCSS2DObject && !c.userData.holo)) continue; // the generated code already labelled it
+    const b = new THREE.Box3().setFromObject(p);
+    if (b.isEmpty()) continue;
+    const top = b.getCenter(new THREE.Vector3()); top.y = b.max.y;
+    const el = document.createElement("div");
+    el.className = "lbl holo-lbl"; el.textContent = partName(p);
+    const o = new CSS2DObject(el);
+    o.userData.kernel = true; o.userData.holo = true;
+    p.updateWorldMatrix(true, false);
+    o.position.copy(p.worldToLocal(top));
+    p.add(o); H.labels.push(o);
+  }
+  syncLabelVis();
+  return H.labels.length;
+}
+const LBL = new THREE.Vector3();
+/** focus mode: only the hovered + selected part are named. all mode: every part, but overlapping labels are hidden (nearest wins). */
+function syncLabelVis() {
+  const T = K.three; if (!T || !H.labels?.length) return;
+  const sel = K.selected && K.objects.get(K.selected)?.obj;
+  const r = T.renderer.domElement.getBoundingClientRect();
+  const cand = [];
+  for (const l of H.labels) {
+    const p = l.parent; l.visible = false;
+    if (!p || !visibleChain(p)) continue;
+    const pri = p === sel ? 0 : p === H.hoverObj ? 1 : 2;
+    if (H.labelMode !== "all" && pri === 2) continue;
+    l.getWorldPosition(LBL); const d = LBL.distanceTo(T.camera.position); LBL.project(T.camera);
+    if (LBL.z > 1) continue;
+    const w = l.element.textContent.length * 6.7 + 16;
+    cand.push({ l, pri, d, x: (LBL.x * 0.5 + 0.5) * r.width - w / 2, y: (-LBL.y * 0.5 + 0.5) * r.height - 11, w, h: 22 });
+  }
+  cand.sort((a, b) => a.pri - b.pri || a.d - b.d);
+  const placed = [];
+  for (const c of cand) {
+    if (placed.some((q) => c.x < q.x + q.w && c.x + c.w > q.x && c.y < q.y + q.h && c.y + c.h > q.y)) continue;
+    placed.push(c); c.l.visible = true;
+    c.l.element.classList.toggle("accent", c.pri === 0);
+  }
+}
+
+// ---- smooth motion (reassemble / explode / restore animate instead of snapping) ----
+const TW = [];
+function tweenTo(obj, p, q, s) {
+  for (let i = TW.length - 1; i >= 0; i--) if (TW[i].obj === obj) TW.splice(i, 1);
+  TW.push({ obj, t: 0, p0: obj.position.clone(), q0: obj.quaternion.clone(), s0: obj.scale.clone(), p1: p.clone(), q1: (q ?? obj.quaternion).clone(), s1: (s ?? obj.scale).clone() });
+}
+let labelClock = 0;
+function holoTick(realDt) {
+  for (let i = TW.length - 1; i >= 0; i--) {
+    const w = TW[i];
+    if (!liveObj(w.obj) || (H.grab?.obj === w.obj)) { TW.splice(i, 1); continue; }
+    w.t = Math.min(1, w.t + realDt * 1.4);
+    const e = w.t < 0.5 ? 4 * w.t ** 3 : 1 - (-2 * w.t + 2) ** 3 / 2; // ease in-out cubic
+    w.obj.position.lerpVectors(w.p0, w.p1, e); w.obj.quaternion.slerpQuaternions(w.q0, w.q1, e); w.obj.scale.lerpVectors(w.s0, w.s1, e);
+    if (w.t >= 1) TW.splice(i, 1);
+  }
+  labelClock += realDt;
+  if (H.labels?.length && labelClock > 0.12) { labelClock = 0; syncLabelVis(); }
+}
+/** Animate every moved part back to where it started (camera, cut and x-ray untouched). */
+function reassemble() {
+  let n = 0;
+  for (const [o, s] of H.orig) if (liveObj(o)) { tweenTo(o, s.p, s.q, s.s); o.visible = s.v; n++; }
+  H.explode = 0;
+  return n;
+}
+
+function holoState() {
+  const parts = K.three ? holoParts() : [];
+  return {
+    scene3d: !!K.three, mode: H.mode, parts: parts.length, named: parts.filter((p) => p.name && !/^(mesh|node|object)?[_-]?\d*$/i.test(p.name)).length,
+    clip: !!H.clip, clipAxis: H.clipAxis, clipPos: round(H.clipPos), clipFlip: H.clipFlip, labels: !!H.labelsOn, labelMode: H.labelMode ?? "focus", labelCount: (H.labels ?? []).length, xray: H.xray, explode: H.explode, isolated: H.isolated, undo: H.hist.length,
+    partNames: parts.slice(0, 40).map(partName),
+  };
+}
+
+function holoCommand(a) {
+  const T = K.three;
+  if (!T) return { ok: false, reason: "This experiment is 2D — HoloLab needs a 3D scene." };
+  holoAttachMouse();
+  switch (a.op) {
+    case "state": return { ok: true, ...holoState() };
+    case "mode": H.mode = ["explore", "dissect", "separate", "xray"].includes(a.mode) ? a.mode : "explore"; if (H.mode === "xray" && !H.xray) { pushHist({ type: "xray", prev: false }); setXray(true); } if (H.mode === "explore") setHover(null); return { ok: true, ...holoState() };
+    case "hover": { const h = holoHit(a.x, a.y); setHover(h ? holoPart(h.object) : null); return { ok: true }; }
+    case "select": { const h = holoHit(a.x, a.y); if (!h) return { ok: false }; const p = holoPart(h.object); select(partId(p), "holo"); if (H.xray) setXray(true); return { ok: true, id: partId(p), name: partName(p) }; }
+    case "grab": { const g = grabStart(a.x, a.y); return { ok: !!g, kind: g?.kind }; }
+    case "drag": grabMove(a.x, a.y, a.sens ?? 1); return { ok: true };
+    case "release": grabEnd(); return { ok: true };
+    case "zoom-start": H.zoom = { d: T.camera.position.distanceTo(T.controls.target), cam: T.camera.position.clone() }; pushHist({ type: "camera", pos: T.camera.position.clone(), target: T.controls.target.clone() }); return { ok: true };
+    case "zoom": {
+      if (!H.zoom) return { ok: false };
+      const d = Math.min(T.controls.maxDistance || 50, Math.max(0.3, H.zoom.d / Math.min(4, Math.max(0.25, a.ratio || 1))));
+      const dir = T.camera.position.clone().sub(T.controls.target).normalize();
+      T.camera.position.copy(T.controls.target).add(dir.multiplyScalar(d));
+      return { ok: true };
+    }
+    case "zoom-end": H.zoom = null; return { ok: true };
+    case "clip": {
+      pushHist({ type: "clip", prev: !!H.clip, axis: H.clipAxis, pos: H.clipPos, flip: H.clipFlip });
+      if (a.on === false) H.clip = null; else if (!H.clip) H.clip = new THREE.Plane();
+      if (a.axis) H.clipAxis = a.axis; if (typeof a.pos === "number") H.clipPos = a.pos; if (typeof a.flip === "boolean") H.clipFlip = a.flip;
+      applyClip(); holoEmit("clip", { on: !!H.clip, axis: H.clipAxis, pos: round(H.clipPos) });
+      return { ok: true, ...holoState() };
+    }
+    case "explode": { const prev = H.explode; const ok = setExplode(a.amount ?? 0.6); if (ok) pushHist({ type: "explode", prev }); return { ok, reason: ok ? undefined : "This model has no separate components to explode.", ...holoState() }; }
+    case "xray": pushHist({ type: "xray", prev: H.xray }); setXray(a.on !== false, a.opacity ?? H.xrayOpacity); return { ok: true, ...holoState() };
+    case "isolate": { pushHist({ type: "isolate", prev: !!H.isolated, prevSel: H.isolated }); const ok = setIsolate(a.on !== false); return { ok: a.on === false || ok, reason: ok || a.on === false ? undefined : "Select a part first.", ...holoState() }; }
+    case "undo": return { ok: undo(), ...holoState() };
+    case "labels": { const n = setPartLabels(a.on !== false, a.mode); return { ok: true, count: n, ...holoState() }; }
+    case "reassemble": { const n = reassemble(); holoEmit("reassembled", { count: n }); return { ok: true, moved: n, ...holoState() }; }
+    case "restore": restoreAll(); holoEmit("restored"); return { ok: true, ...holoState() };
+    case "exit": grabEnd(); setHover(null); setPartLabels(false); H.mode = "explore"; return { ok: true };
+    default: return { ok: false, reason: "unknown holo op" };
+  }
+}
+
 async function onCommand(c) {
   const a = c.args ?? {};
   const ack = (ok, result) => emit("ack", { key: c.cmd, payload: { cmdId: c.cmdId, ok, result } });
@@ -1223,6 +1597,7 @@ async function onCommand(c) {
       case "sample": return ack(true, { time: K.time, params: { ...K.params }, measurements: measurementsSnapshot(), checks: [...K.checks.values()], invariants: [...K.invariants.values()].map(({ fn, ...r }) => r) });
       case "theme": setTheme(a.theme); return ack(true);
       case "fit": return ack(true, { moved: fitView({ force: true }) });
+      case "holo": return ack(true, holoCommand(a ?? {}));
       case "emphasize": emphasize(a.id, a.on !== false); return ack(true);
       case "asset-data": onAssetData(a); return ack(true);
       case "camera": if (K.three && a.position) { K.three.camera.position.fromArray(a.position); if (a.target) K.three.controls.target.fromArray(a.target); } return ack(true);
@@ -1249,6 +1624,7 @@ function frame(now) {
   for (const mod of K.modules) for (const p of mod.particles) p.tick(K.time);
   const T = K.three;
   if (T) {
+    holoTick(realDt);
     if (K.camTween) {
       const tw = K.camTween; tw.t = Math.min(1, tw.t + realDt * 1.6); const e = tw.t * tw.t * (3 - 2 * tw.t);
       T.camera.position.lerpVectors(tw.from, tw.to, e); T.controls.target.lerpVectors(tw.tf, tw.tt, e);
