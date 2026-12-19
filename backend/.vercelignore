@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules
+.next
+public/assets/lib
+public/mediapipe
+tests/eval/results-*.json

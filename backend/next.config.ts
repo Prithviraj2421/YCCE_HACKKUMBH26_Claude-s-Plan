@@ -8,6 +8,11 @@ const sandboxAssetHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // server routes read these JSON files at runtime (asset catalog + specimen list for the prompts);
+  // make sure serverless deployments (Vercel) bundle them with the functions
+  outputFileTracingIncludes: {
+    "/api/**": ["./public/assets/catalog.json", "./public/runtime/specimens.json"],
+  },
   turbopack: {
     rules: {
       "*.css": {
